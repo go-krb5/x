@@ -1,4 +1,7 @@
-// Package mstypes implements representations of Microsoft types
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 import (
@@ -12,16 +15,8 @@ It contains two parts that are 32bit integers:
 	dwLowDateTime
 	dwHighDateTime
 We need to combine these two into one 64bit integer.
-This gives the number of 100 nano second period from January 1, 1601, Coordinated Universal Time (UTC)
+This gives the number of 100 nano second period from January 1, 1601, Coordinated Universal Time (UTC).
 */
-
-const (
-	unixEpochDiff = 116444736000000000
-
-	unixEpochDiffSeconds = unixEpochDiff / periodsPerSecond
-
-	periodsPerSecond = 10000000
-)
 
 // FileTime implements the Microsoft FILETIME type https://msdn.microsoft.com/en-us/library/cc230324.aspx
 type FileTime struct {
@@ -29,11 +24,11 @@ type FileTime struct {
 	HighDateTime uint32
 }
 
-// Time return a golang Time type from the FileTime
+// Time return a golang Time type from the FileTime.
 func (ft FileTime) Time() time.Time {
 	// Seconds and nanoseconds are converted separately, as nanoseconds since the Unix epoch overflow an int64 after 2262.
 	p := uint64(ft.HighDateTime)<<32 | uint64(ft.LowDateTime)
-	return time.Unix(int64(p/periodsPerSecond)-unixEpochDiffSeconds, int64(p%periodsPerSecond)*100).UTC()
+	return time.Unix(int64(p/periodsPerSecond)-unixEpochDiffSeconds, int64(p%periodsPerSecond)*100).UTC() //nolint:gosec // The value is known to be in range or is truncated on purpose.
 }
 
 // MSEpoch returns the FileTime as a Microsoft epoch, the number of 100 nano second periods elapsed from January 1, 1601 UTC.
@@ -52,8 +47,9 @@ func GetFileTime(t time.Time) FileTime {
 	fp := (t.Unix()+unixEpochDiffSeconds)*periodsPerSecond + int64(t.Nanosecond()/100)
 	hd := fp >> 32
 	ld := fp - (hd << 32)
+
 	return FileTime{
-		LowDateTime:  uint32(ld),
-		HighDateTime: uint32(hd),
+		LowDateTime:  uint32(ld), //nolint:gosec // The value is known to be in range or is truncated on purpose.
+		HighDateTime: uint32(hd), //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	}
 }

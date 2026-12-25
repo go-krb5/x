@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -11,6 +15,7 @@ func stringToUint16Slice(s string, nullTerminated bool) []uint16 {
 	if nullTerminated {
 		u = append(u, 0)
 	}
+
 	return u
 }
 
@@ -29,6 +34,7 @@ func maxStringUTF16Len(v reflect.Value, nullTerminated bool) int {
 				m = n
 			}
 		}
+
 		return m
 	default:
 		return 0
@@ -37,18 +43,23 @@ func maxStringUTF16Len(v reflect.Value, nullTerminated bool) int {
 
 func (enc *Encoder) writeVaryingString(s string, nullTerminated bool) error {
 	a := reflect.ValueOf(stringToUint16Slice(s, nullTerminated))
+
 	var t reflect.StructTag
+
 	return enc.writeUniDimensionalVaryingArray(a, t, &[]deferedPtr{})
 }
 
 func (enc *Encoder) writeConformantVaryingString(s string, nullTerminated bool) error {
 	a := reflect.ValueOf(stringToUint16Slice(s, nullTerminated))
+
 	var t reflect.StructTag
+
 	return enc.writeUniDimensionalConformantVaryingArray(a, t, &[]deferedPtr{})
 }
 
 func (enc *Encoder) writeStringsArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	d, t := sliceDimensions(v.Type())
+
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagConformant) {
 		// The per-dimension max counts and the common string max were hoisted
@@ -59,19 +70,24 @@ func (enc *Encoder) writeStringsArray(v reflect.Value, tag reflect.StructTag, de
 			}
 		}
 	}
+
 	tag = subStringTag(ndrTag)
 	if ndrTag.HasValue(TagConformant) && !ndrTag.HasValue(TagVarying) {
 		// C706 14.3.5: a non-varying array of strings carries no offsets or actual counts of its own.
 		enc.ensureAlignment(typeAlignment(t, tag))
+
 		return forEachIndex(nil, sliceDimLengths(v, d), func(p []int) error {
 			if err := enc.fill(indexValue(v, p), tag, def); err != nil {
 				return fmt.Errorf("could not write index %v of string array: %v", p, err)
 			}
+
 			return nil
 		})
 	}
+
 	if err := enc.writeVaryingArray(v, tag, def); err != nil {
 		return fmt.Errorf("could not write string array: %v", err)
 	}
+
 	return nil
 }

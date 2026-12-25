@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
+package ndr
+
+// Struct tag values.
+const (
+	TagConformant = "conformant"
+	TagVarying    = "varying"
+	TagPointer    = "pointer"
+	TagPipe       = "pipe"
+	// TagNullTerminated marks a string whose wire representation carries a
+	// trailing NUL code unit. It affects encoding only: the decoder strips a
+	// trailing NUL whenever one is present. Without it a string is encoded as
+	// exactly its UTF-16 code units, which is the form used by the
+	// RPC_UNICODE_STRING buffers in an MS-PAC.
+	TagNullTerminated = "nullterminated"
+	// TagEnum marks a field that NDR represents as an enumerated type, which
+	// C706 14.2.4 defines as a signed short integer of 2 octets. Go models
+	// enums as named integer types that are commonly wider, so the wire width
+	// comes from this tag rather than from the Go type. MIDL's [v1_enum], which
+	// is 4 octets, is an untagged 32-bit field.
+	TagEnum = "enum"
+)
+
+const (
+	topLevelReferent  uint32 = 0x00020000
+	referentIncrement uint32 = 4
+)
+
+const (
+	protocolVersion   uint8  = 1
+	commonHeaderBytes uint16 = 8
+	bigEndian                = 0
+	littleEndian             = 1
+	ascii             uint8  = 0
+	ebcdic            uint8  = 1
+	ieee              uint8  = 0
+	vax               uint8  = 1
+	cray              uint8  = 2
+	ibm               uint8  = 3
+)
+
+const defaultMaxObjectBuffer = 16 << 20 // 16MB.
+
+// Byte sizes of primitive types.
+const (
+	SizeBool   = 1
+	SizeChar   = 1
+	SizeUint8  = 1
+	SizeUint16 = 2
+	SizeUint32 = 4
+	SizeUint64 = 8
+	SizeEnum   = 2
+	SizeSingle = 4
+	SizeDouble = 8
+	SizePtr    = 4
+)
+
+const (
+	sizeMethod = "Size"
+)
+
+const (
+	subStringArrayTag               = `ndr:"varying,X-subStringArray"`
+	subStringArrayTagNullTerminated = `ndr:"varying,X-subStringArray,nullterminated"`
+	subStringArrayValue             = "X-subStringArray"
+)
+
+const ndrNameSpace = "ndr"
+
+// Union related constants such as struct tag values.
+const (
+	unionSelectionFuncName = "SwitchFunc"
+	TagEncapsulated        = "encapsulated"
+	TagUnionTag            = "unionTag"
+	TagUnionField          = "unionField"
+)

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -92,6 +96,7 @@ func TestEncodeStrings(t *testing.T) {
 	for i := 0; i < 12; i++ {
 		multiBody += strElem + "0000"
 	}
+
 	confMultiArray := TestHeader + "02000000" + "03000000" + "02000000" + acHex + "0000000002000000" + "0000000003000000" + "0000000002000000" + multiBody
 
 	nonConfUniArray := TestHeader + "0000000004000000" + strElem + "0000" + strElem + "0000" + strElem + "0000" + strElem
@@ -144,6 +149,7 @@ func TestEncodeUnions(t *testing.T) {
 func TestEncodePipe(t *testing.T) {
 	b, err := hex.DecodeString(TestHeader + testPipe)
 	require.NoError(t, err)
+
 	original := new(structWithPipe)
 	require.NoError(t, NewDecoder(bytes.NewReader(b)).Decode(original))
 
@@ -241,6 +247,7 @@ func TestEncodeNilPointerSliceReferentZero(t *testing.T) {
 	require.GreaterOrEqual(t, len(b), 32)
 	bRef := binary.LittleEndian.Uint32(b[24:28])
 	cRef := binary.LittleEndian.Uint32(b[28:32])
+
 	assert.Equal(t, uint32(0), bRef, "nil pointer slice must emit a zero referent id")
 	assert.NotEqual(t, uint32(0), cRef, "non-nil pointer slice must emit a non-zero referent id")
 }
@@ -285,6 +292,7 @@ func TestEncodeZeroConformantInsidePointerStruct(t *testing.T) {
 
 func roundTripBody(t *testing.T, name, vector string, target any) {
 	t.Helper()
+
 	b, err := hex.DecodeString(vector)
 	require.NoError(t, err, "%s: could not decode hex vector", name)
 
@@ -292,8 +300,10 @@ func roundTripBody(t *testing.T, name, vector string, target any) {
 	require.NoError(t, dec.Decode(target), "%s: could not decode", name)
 
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	require.NoError(t, enc.Encode(target), "%s: could not encode", name)
+
 	got := buf.Bytes()
 
 	reDecoded := reflect.New(reflect.TypeOf(target).Elem()).Interface()
@@ -306,9 +316,11 @@ func roundTripBody(t *testing.T, name, vector string, target any) {
 	require.LessOrEqual(t, consumed, len(b), "%s: consumed exceeds vector length", name)
 	assert.Equal(t, b[:8], got[:8], "%s: common header not byte-identical", name)
 	assert.Equal(t, b[12:consumed], got[12:consumed], "%s: NDR body not byte-identical", name)
+
 	for i := consumed; i < len(got); i++ {
 		assert.Zero(t, got[i], "%s: encoded byte %d beyond payload expected to be zero padding", name, i)
 	}
+
 	assert.True(t, reflect.DeepEqual(target, reDecoded),
 		"%s: re-decode mismatch:\n want %+v\n  got %+v", name, target, reDecoded)
 }

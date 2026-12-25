@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -16,6 +20,7 @@ func TestDecodeSurvivesShortReads(t *testing.T) {
 	for i := range elems {
 		elems[i] = alignElem{A: uint8(i % 251), B: uint64(i) * 0x0102030405060708}
 	}
+
 	b, err := Marshal(&shortReadHolder{A: elems})
 	require.NoError(t, err)
 	require.Greater(t, len(b), 4096, "stream must exceed the bufio buffer to exercise refills")
@@ -58,11 +63,13 @@ func TestDecodeRejectsInvalidEndiannessByte(t *testing.T) {
 			require.NoError(t, err)
 
 			dec := NewDecoder(bytes.NewReader(b))
+
 			err = dec.readCommonHeader()
 			if test.ok {
 				assert.NoError(t, err)
 				return
 			}
+
 			assert.Error(t, err, "invalid endianness octet must be rejected")
 		})
 	}
@@ -118,6 +125,7 @@ func (s shortReader) Read(p []byte) (int, error) {
 	if len(p) > s.n {
 		p = p[:s.n]
 	}
+
 	return s.r.Read(p)
 }
 

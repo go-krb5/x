@@ -1,8 +1,12 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 // GroupMembership implements https://msdn.microsoft.com/en-us/library/cc237945.aspx
 // RelativeID : A 32-bit unsigned integer that contains the RID of a particular group.
-// The possible values for the Attributes flags are identical to those specified in KERB_SID_AND_ATTRIBUTES
+// The possible values for the Attributes flags are identical to those specified in KERB_SID_AND_ATTRIBUTES.
 type GroupMembership struct {
 	RelativeID uint32
 	Attributes uint32
@@ -15,5 +19,5 @@ type GroupMembership struct {
 type DomainGroupMembership struct {
 	DomainID   RPCSID `ndr:"pointer"`
 	GroupCount uint32
-	GroupIDs   []GroupMembership `ndr:"pointer,conformant"` // Size is value of GroupCount
+	GroupIDs   []GroupMembership `ndr:"pointer,conformant"` // Size is value of GroupCount.
 }

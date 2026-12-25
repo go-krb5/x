@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 import (
@@ -21,7 +25,7 @@ func (s *RPCSID) String() string {
 	var strb strings.Builder
 	strb.WriteString("S-1-")
 
-	b := append(make([]byte, 2, 2), s.IdentifierAuthority[:]...)
+	b := append(make([]byte, 2), s.IdentifierAuthority[:]...)
 	// For a strange reason this is read big endian: https://msdn.microsoft.com/en-us/library/dd302645.aspx
 	i := binary.BigEndian.Uint64(b)
 	if i > math.MaxUint32 {
@@ -29,8 +33,10 @@ func (s *RPCSID) String() string {
 	} else {
 		fmt.Fprintf(&strb, "%d", i)
 	}
+
 	for _, sub := range s.SubAuthority {
 		fmt.Fprintf(&strb, "-%d", sub)
 	}
+
 	return strb.String()
 }

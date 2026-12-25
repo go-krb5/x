@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+
+SPDX-License-Identifier: Apache-2.0
+-->
+
 [![Go Reference](https://pkg.go.dev/badge/github.com/go-krb3/x.svg)](https://pkg.go.dev/github.com/go-krb5/x)
 
 # github.com/go-krb5/x

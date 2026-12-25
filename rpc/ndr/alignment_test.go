@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -109,8 +113,6 @@ func TestAlignEmptyArrayToElementType(t *testing.T) {
 	assert.Equal(t, in, got)
 }
 
-const bodyStart = 20
-
 type alignInner struct {
 	A uint8
 	B uint32
@@ -146,6 +148,7 @@ func (u alignUnion) SwitchFunc(tag any) string {
 	if tag.(uint16) == 2 {
 		return "V2"
 	}
+
 	return "V1"
 }
 

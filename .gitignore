@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+#
+# SPDX-License-Identifier: Apache-2.0
+
 ### Go ###
 # If you prefer the allow list template instead of the deny list, see community template:
 # https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
@@ -24,3 +28,9 @@ go.work
 ### Go Patch ###
 /vendor/
 /Godeps/
+
+# Local copies of the specifications, for reference only.
+/specs/
+
+# Editors
+.idea/

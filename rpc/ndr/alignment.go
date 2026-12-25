@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import "reflect"
@@ -16,13 +20,15 @@ import "reflect"
 func typeAlignment(t reflect.Type, tag reflect.StructTag) int {
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
-		// "Pointer alignment is always modulo 4."
+		// "Pointer alignment is always modulo 4.".
 		return SizePtr
 	}
+
 	if ndrTag.HasValue(TagEnum) {
 		// An enumerated type is a signed short.
 		return SizeEnum
 	}
+
 	return alignmentOf(t)
 }
 
@@ -30,9 +36,11 @@ func alignmentOf(t reflect.Type) int {
 	if t == nil {
 		return 1
 	}
-	if t.Kind() == reflect.Ptr {
+
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+
 	switch t.Kind() {
 	case reflect.Bool, reflect.Uint8, reflect.Int8:
 		return SizeUint8
@@ -51,12 +59,14 @@ func alignmentOf(t reflect.Type) int {
 		// this naturally covers the discriminant and every arm, which is the
 		// union alignment C706 defines for this purpose.
 		a := 1
+
 		for i := 0; i < t.NumField(); i++ {
 			f := t.Field(i)
 			if n := typeAlignment(f.Type, f.Tag); n > a {
 				a = n
 			}
 		}
+
 		return a
 	case reflect.Array:
 		// A fixed array carries no size information, so its alignment is that
@@ -72,8 +82,10 @@ func alignmentOf(t reflect.Type) int {
 		if a := alignmentOf(t.Elem()); a > SizeUint32 {
 			return a
 		}
+
 		return SizeUint32
 	}
+
 	return 1
 }
 

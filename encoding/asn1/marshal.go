@@ -1,6 +1,8 @@
 // Copyright 2009 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
+//
+// SPDX-License-Identifier: BSD-3-Clause
 
 package asn1
 
@@ -13,11 +15,6 @@ import (
 	"slices"
 	"time"
 	"unicode/utf8"
-)
-
-var (
-	byte00Encoder encoder = byteEncoder(0x00)
-	byteFFEncoder encoder = byteEncoder(0xff)
 )
 
 type encoder interface {
@@ -68,6 +65,7 @@ func (m multiEncoder) Len() int {
 	for _, e := range m {
 		size += e.Len()
 	}
+
 	return size
 }
 
@@ -86,6 +84,7 @@ func (s setEncoder) Len() int {
 	for _, e := range s {
 		size += e.Len()
 	}
+
 	return size
 }
 
@@ -158,7 +157,7 @@ func (i int64Encoder) Encode(dst []byte) {
 	n := i.Len()
 
 	for j := 0; j < n; j++ {
-		dst[j] = byte(i >> uint((n-1-j)*8))
+		dst[j] = byte(i >> uint((n-1-j)*8)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	}
 }
 
@@ -179,7 +178,8 @@ func appendBase128Int(dst []byte, n int64) []byte {
 	l := base128IntLength(n)
 
 	for i := l - 1; i >= 0; i-- {
-		o := byte(n >> uint(i*7))
+		o := byte(n >> uint(i*7)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
+
 		o &= 0x7f
 		if i != 0 {
 			o |= 0x80
@@ -196,31 +196,36 @@ func makeBigInt(n *big.Int) (encoder, error) {
 		return nil, StructuralError{"empty integer"}
 	}
 
-	if n.Sign() < 0 {
+	switch n.Sign() {
+	case -1:
 		// A negative number has to be converted to two's-complement
 		// form. So we'll invert and subtract 1. If the
 		// most-significant-bit isn't set then we'll need to pad the
 		// beginning with 0xff in order to keep the number negative.
 		nMinus1 := new(big.Int).Neg(n)
 		nMinus1.Sub(nMinus1, bigOne)
+
 		bytes := nMinus1.Bytes()
 		for i := range bytes {
 			bytes[i] ^= 0xff
 		}
+
 		if len(bytes) == 0 || bytes[0]&0x80 == 0 {
 			return multiEncoder([]encoder{byteFFEncoder, bytesEncoder(bytes)}), nil
 		}
+
 		return bytesEncoder(bytes), nil
-	} else if n.Sign() == 0 {
+	case 0:
 		// Zero is written as a single 0 zero rather than no bytes.
 		return byte00Encoder, nil
-	} else {
+	default:
 		bytes := n.Bytes()
 		if len(bytes) > 0 && bytes[0]&0x80 != 0 {
 			// We'll have to pad this with 0x00 in order to stop it
 			// looking like a negative number.
 			return multiEncoder([]encoder{byte00Encoder, bytesEncoder(bytes)}), nil
 		}
+
 		return bytesEncoder(bytes), nil
 	}
 }
@@ -229,7 +234,7 @@ func appendLength(dst []byte, i int) []byte {
 	n := lengthLength(i)
 
 	for ; n > 0; n-- {
-		dst = append(dst, byte(i>>uint((n-1)*8)))
+		dst = append(dst, byte(i>>uint((n-1)*8))) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	}
 
 	return dst
@@ -241,29 +246,31 @@ func lengthLength(i int) (numBytes int) {
 		numBytes++
 		i >>= 8
 	}
+
 	return
 }
 
 func appendTagAndLength(dst []byte, t tagAndLength) []byte {
-	b := uint8(t.class) << 6
+	b := uint8(t.class) << 6 //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	if t.isCompound {
 		b |= 0x20
 	}
+
 	if t.tag >= 31 {
 		b |= 0x1f
 		dst = append(dst, b)
 		dst = appendBase128Int(dst, int64(t.tag))
 	} else {
-		b |= uint8(t.tag)
+		b |= uint8(t.tag) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		dst = append(dst, b)
 	}
 
 	if t.length >= 128 {
 		l := lengthLength(t.length)
-		dst = append(dst, 0x80|byte(l))
+		dst = append(dst, 0x80|byte(l)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		dst = appendLength(dst, t.length)
 	} else {
-		dst = append(dst, byte(t.length))
+		dst = append(dst, byte(t.length)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	}
 
 	return dst
@@ -289,6 +296,7 @@ func (oid oidEncoder) Len() int {
 	for i := 2; i < len(oid); i++ {
 		l += base128IntLength(int64(oid[i]))
 	}
+
 	return l
 }
 
@@ -451,10 +459,11 @@ func stripTagAndLength(in []byte) []byte {
 	if err != nil {
 		return in
 	}
+
 	return in[offset:]
 }
 
-func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e encoder, err error) {
+func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e encoder, err error) { //nolint:gocyclo // One switch over the kinds of value.
 	switch value.Type() {
 	case flagType:
 		return bytesEncoder(nil), nil
@@ -463,6 +472,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		if params.timeType == TagGeneralizedTime || outsideUTCRange(t) {
 			return makeGeneralizedTime(t)
 		}
+
 		return makeUTCTime(t)
 	case bitStringType:
 		v, _ := reflect.TypeAssert[BitString](value)
@@ -480,6 +490,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		if v.Bool() {
 			return byteFFEncoder, nil
 		}
+
 		return byte00Encoder, nil
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return int64Encoder(v.Int()), nil
@@ -567,6 +578,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 			if params.set {
 				return setEncoder(m), nil
 			}
+
 			return multiEncoder(m), nil
 		}
 	case reflect.String:
@@ -591,7 +603,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 	return nil, StructuralError{"unknown Go type"}
 }
 
-func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e encoder, err error) {
+func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e encoder, err error) { //nolint:gocyclo // One switch over the kinds of value.
 	if !v.IsValid() {
 		return nil, fmt.Errorf("asn1: cannot marshal nil value")
 	}
@@ -656,11 +668,13 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 			// a PrintableString if the character set in the string is
 			// sufficiently limited, otherwise we'll use a UTF8String.
 			for _, r := range v.String() {
-				if r >= utf8.RuneSelf || !isPrintable(byte(r), rejectAsterisk, rejectAmpersand) {
+				if r >= utf8.RuneSelf || !isPrintable(byte(r), rejectAsterisk, rejectAmpersand) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 					if !utf8.ValidString(v.String()) {
 						return nil, errors.New("asn1: string not valid UTF-8")
 					}
+
 					tag = TagUTF8String
+
 					break
 				}
 			}
@@ -678,6 +692,7 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 		if tag != TagSequence {
 			return nil, StructuralError{"non sequence tagged as set"}
 		}
+
 		tag = TagSet
 	}
 
@@ -700,12 +715,14 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 	bodyLen := t.body.Len()
 
 	class := ClassUniversal
+
 	if params.tag != nil {
-		if params.application {
+		switch {
+		case params.application:
 			class = ClassApplication
-		} else if params.private {
+		case params.private:
 			class = ClassPrivate
-		} else {
+		default:
 			class = ClassContextSpecific
 		}
 
@@ -765,7 +782,9 @@ func MarshalWithParams(val any, params string, opts ...MarshalOpt) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
+
 	b := make([]byte, e.Len())
 	e.Encode(b)
+
 	return b, nil
 }

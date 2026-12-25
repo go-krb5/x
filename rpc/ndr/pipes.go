@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -19,7 +23,7 @@ import (
 
 type pipeContext struct {
 	t       reflect.Type
-	element bool // reached through an array, slice or pipe element type
+	element bool // reached through an array, slice or pipe element type.
 }
 
 func checkPipeUsage(t reflect.Type, tag reflect.StructTag) error {
@@ -30,7 +34,8 @@ func checkPipes(t reflect.Type, tag reflect.StructTag, element bool, seen map[pi
 	if t == nil {
 		return nil
 	}
-	if t.Kind() == reflect.Ptr {
+
+	if t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	// The pipe tag belongs to the field rather than its type, so it is checked before the type's visit is recorded.
@@ -42,6 +47,7 @@ func checkPipes(t reflect.Type, tag reflect.StructTag, element bool, seen map[pi
 		if t.Kind() == reflect.Slice || t.Kind() == reflect.Array {
 			return checkPipes(t.Elem(), "", true, seen)
 		}
+
 		return nil
 	}
 
@@ -49,16 +55,19 @@ func checkPipes(t reflect.Type, tag reflect.StructTag, element bool, seen map[pi
 	if seen[key] {
 		return nil
 	}
+
 	seen[key] = true
 
 	switch t.Kind() {
 	case reflect.Struct:
 		for i := 0; i < t.NumField(); i++ {
 			f := t.Field(i)
+
 			ndrTag := parseTags(f.Tag)
 			if ndrTag.HasValue(TagPipe) && ndrTag.HasValue(TagUnionField) {
 				return fmt.Errorf("a pipe cannot be a member of a union, but %s.%s is", t, f.Name)
 			}
+
 			if err := checkPipes(f.Type, f.Tag, element, seen); err != nil {
 				return err
 			}
@@ -67,7 +76,9 @@ func checkPipes(t reflect.Type, tag reflect.StructTag, element bool, seen map[pi
 		if isRawBytes(t) {
 			return nil
 		}
+
 		return checkPipes(t.Elem(), "", true, seen)
 	}
+
 	return nil
 }

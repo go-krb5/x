@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -25,14 +29,15 @@ func Test_readUnionEncapsulated(t *testing.T) {
 		hexStr := TestHeader + test.Hex
 		b, _ := hex.DecodeString(hexStr)
 		dec := NewDecoder(bytes.NewReader(b))
+
 		err := dec.Decode(a)
 		if err != nil {
 			t.Fatalf("test %d: %v", i+1, err)
 		}
+
 		assert.Equal(t, test.Tag, a.Tag, "Tag value not as expected for test: %d", i+1)
 		assert.Equal(t, test.V1, a.Value1, "Value1 not as expected for test: %d", i+1)
 		assert.Equal(t, test.V2, a.Value2, "Value2 value not as expected for test: %d", i+1)
-
 	}
 }
 
@@ -52,14 +57,15 @@ func Test_readUnionNonEncapsulated(t *testing.T) {
 		hexStr := TestHeader + test.Hex
 		b, _ := hex.DecodeString(hexStr)
 		dec := NewDecoder(bytes.NewReader(b))
+
 		err := dec.Decode(a)
 		if err != nil {
 			t.Fatalf("test %d: %v", i+1, err)
 		}
+
 		assert.Equal(t, test.Tag, a.Tag, "Tag value not as expected for test: %d", i+1)
 		assert.Equal(t, test.V1, a.Value1, "Value1 not as expected for test: %d", i+1)
 		assert.Equal(t, test.V2, a.Value2, "Value2 value not as expected for test: %d", i+1)
-
 	}
 }
 
@@ -90,13 +96,6 @@ func TestUnionRejectsUnknownSelectedField(t *testing.T) {
 	assert.Error(t, err)
 }
 
-const (
-	testUnionSelected1Enc    = "0100000001"
-	testUnionSelected2Enc    = "020000000200"
-	testUnionSelected1NonEnc = "010000000100000001"
-	testUnionSelected2NonEnc = "02000000020000000200"
-)
-
 type testUnionEncapsulated struct {
 	Tag    uint32 `ndr:"unionTag,encapsulated"`
 	Value1 uint8  `ndr:"unionField"`
@@ -117,6 +116,7 @@ func (u testUnionEncapsulated) SwitchFunc(tag interface{}) string {
 	case 2:
 		return "Value2"
 	}
+
 	return ""
 }
 
@@ -128,6 +128,7 @@ func (u testUnionNonEncapsulated) SwitchFunc(tag interface{}) string {
 	case 2:
 		return "Value2"
 	}
+
 	return ""
 }
 

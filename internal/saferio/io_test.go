@@ -1,6 +1,8 @@
 // Copyright 2022 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
+//
+// SPDX-License-Identifier: BSD-3-Clause
 
 package saferio
 
@@ -12,6 +14,7 @@ import (
 
 func TestReadData(t *testing.T) {
 	const count = 100
+
 	input := bytes.Repeat([]byte{'a'}, count)
 
 	t.Run("small", func(t *testing.T) {
@@ -19,6 +22,7 @@ func TestReadData(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if !bytes.Equal(got, input) {
 			t.Errorf("got %v, want %v", got, input)
 		}
@@ -62,6 +66,7 @@ func TestReadData(t *testing.T) {
 
 func TestReadDataAt(t *testing.T) {
 	const count = 100
+
 	input := bytes.Repeat([]byte{'a'}, count)
 
 	t.Run("small", func(t *testing.T) {
@@ -69,6 +74,7 @@ func TestReadDataAt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if !bytes.Equal(got, input) {
 			t.Errorf("got %v, want %v", got, input)
 		}
@@ -93,10 +99,12 @@ func TestReadDataAt(t *testing.T) {
 		// of the section will return EOF, but ReadDataAt
 		// should succeed and return 0 bytes.
 		sr := io.NewSectionReader(bytes.NewReader(input), 0, 0)
+
 		got, err := ReadDataAt(sr, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if len(got) > 0 {
 			t.Errorf("got %d bytes, expected 0", len(got))
 		}

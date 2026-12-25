@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package xpress
 
 import (
@@ -177,31 +181,30 @@ func TestDecompressHuffmanExtendedLengthBelowMinimum(t *testing.T) {
 	assert.Nil(t, out)
 }
 
-const (
-	specAlphabetHex = "" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000050555555555555555555554544040000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0400000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"d8523ed794115be9195ff9d67cdf8d0400000000"
+func FuzzDecompressHuffman(f *testing.F) {
+	f.Add(mustHex(f, specAlphabetHex), uint32(len(specAlphabet)))
+	f.Add(mustHex(f, specABCHex), uint32(300))
 
-	specABCHex = "" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000030230000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0200000000000000000000000000002000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"0000000000000000000000000000000000000000000000000000000000000000" +
-		"a8dc0000ff2601"
+	in, expected := encode(append(literals("abcd"), token{offset: 3, length: 70000}), true)
+	f.Add(in, uint32(len(expected))) //nolint:gosec // Test value is in range.
 
-	specAlphabet = "abcdefghijklmnopqrstuvwxyz"
-)
+	f.Fuzz(func(t *testing.T, in []byte, size uint32) {
+		n := int(size % (1 << 20))
+
+		out, err := DecompressHuffman(in, n)
+		if err != nil {
+			if out != nil {
+				t.Fatalf("non-nil output with error: %v", err)
+			}
+
+			return
+		}
+
+		if len(out) != n {
+			t.Fatalf("got %d bytes, want %d", len(out), n)
+		}
+	})
+}
 
 func mustHex(t testing.TB, s string) []byte {
 	t.Helper()
@@ -229,8 +232,6 @@ type testEncoder struct {
 	pos1     int
 	pos2     int
 }
-
-const fixedCodeLength = 9
 
 func (e *testEncoder) startBlock() {
 	e.buf = append(e.buf, bytes.Repeat([]byte{fixedCodeLength<<4 | fixedCodeLength}, huffmanTableSize)...)
@@ -387,29 +388,4 @@ func encodeUnchecked(tokens []token) ([]byte, int) {
 	e.flush()
 
 	return e.buf, size
-}
-
-func FuzzDecompressHuffman(f *testing.F) {
-	f.Add(mustHex(f, specAlphabetHex), uint32(len(specAlphabet)))
-	f.Add(mustHex(f, specABCHex), uint32(300))
-
-	in, expected := encode(append(literals("abcd"), token{offset: 3, length: 70000}), true)
-	f.Add(in, uint32(len(expected))) //nolint:gosec // Test value is in range.
-
-	f.Fuzz(func(t *testing.T, in []byte, size uint32) {
-		n := int(size % (1 << 20))
-
-		out, err := DecompressHuffman(in, n)
-		if err != nil {
-			if out != nil {
-				t.Fatalf("non-nil output with error: %v", err)
-			}
-
-			return
-		}
-
-		if len(out) != n {
-			t.Fatalf("got %d bytes, want %d", len(out), n)
-		}
-	})
 }

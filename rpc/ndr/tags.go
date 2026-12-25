@@ -1,12 +1,13 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
-	"fmt"
 	"reflect"
 	"strings"
 )
-
-const ndrNameSpace = "ndr"
 
 type tags struct {
 	Values []string
@@ -14,13 +15,14 @@ type tags struct {
 }
 
 // parse the struct field tags and extract the ndr related ones.
-// format of tag ndr:"value,key:value1,value2"
+// format of tag ndr:"value,key:value1,value2".
 func parseTags(st reflect.StructTag) tags {
 	s := st.Get(ndrNameSpace)
 	t := tags{
 		Values: []string{},
 		Map:    make(map[string]string),
 	}
+
 	if s != "" {
 		ndrTags := strings.Trim(s, `"`)
 		for _, tag := range strings.Split(ndrTags, ",") {
@@ -32,13 +34,8 @@ func parseTags(st reflect.StructTag) tags {
 			}
 		}
 	}
-	return t
-}
 
-func appendTag(t reflect.StructTag, s string) reflect.StructTag {
-	ts := t.Get(ndrNameSpace)
-	ts = fmt.Sprintf(`%s"%s,%s"`, ndrNameSpace, ts, s)
-	return reflect.StructTag(ts)
+	return t
 }
 
 func (t *tags) StructTag() reflect.StructTag {
@@ -46,7 +43,9 @@ func (t *tags) StructTag() reflect.StructTag {
 	for key, val := range t.Map {
 		mv = append(mv, key+":"+val)
 	}
+
 	s := ndrNameSpace + ":" + `"` + strings.Join(mv, ",") + `"`
+
 	return reflect.StructTag(s)
 }
 
@@ -56,6 +55,7 @@ func (t *tags) delete(s string) {
 			t.Values = append(t.Values[:i], t.Values[i+1:]...)
 		}
 	}
+
 	delete(t.Map, s)
 }
 
@@ -65,5 +65,6 @@ func (t *tags) HasValue(s string) bool {
 			return true
 		}
 	}
+
 	return false
 }

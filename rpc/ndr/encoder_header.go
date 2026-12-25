@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import "encoding/binary"
@@ -7,21 +11,23 @@ func (enc *Encoder) writeCommonHeader() error {
 	enc.ch.HeaderLength = commonHeaderBytes
 	enc.ch.CharacterEncoding = ascii
 	enc.ch.FloatRepresentation = ieee
+
 	representation := byte(littleEndian)
 	if enc.ch.Endianness == binary.ByteOrder(binary.BigEndian) {
 		representation = byte(bigEndian)
 	}
-	// Version
+	// Version.
 	if err := enc.buf.WriteByte(protocolVersion); err != nil {
 		return Errorf("could not write common header version: %v", err)
 	}
-	// Endianness (high nibble) and character encoding (low nibble)
+	// Endianness (high nibble) and character encoding (low nibble).
 	if err := enc.buf.WriteByte(representation<<4 | enc.ch.CharacterEncoding); err != nil {
 		return Errorf("could not write common header endianness: %v", err)
 	}
-	// Common header length
+	// Common header length.
 	b := make([]byte, 2)
 	binary.LittleEndian.PutUint16(b, commonHeaderBytes)
+
 	if err := enc.writeBytes(b); err != nil {
 		return Errorf("could not write common header length: %v", err)
 	}
@@ -30,12 +36,14 @@ func (enc *Encoder) writeCommonHeader() error {
 	if err := enc.writeBytes(enc.ch.Filler); err != nil {
 		return Errorf("could not write common header filler: %v", err)
 	}
+
 	return nil
 }
 
 func (enc *Encoder) writePrivateHeader(objectBufferLength uint32) error {
 	b := make([]byte, 4)
 	enc.ch.Endianness.PutUint32(b, objectBufferLength)
+
 	if err := enc.writeBytes(b); err != nil {
 		return Errorf("could not write private header object buffer length: %v", err)
 	}
@@ -43,5 +51,6 @@ func (enc *Encoder) writePrivateHeader(objectBufferLength uint32) error {
 	if err := enc.writeBytes([]byte{0x00, 0x00, 0x00, 0x00}); err != nil {
 		return Errorf("could not write private header filler: %v", err)
 	}
+
 	return nil
 }
