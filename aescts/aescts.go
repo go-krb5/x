@@ -11,16 +11,48 @@ import (
 	"fmt"
 )
 
-// Encrypt the message with the key and the initial vector.
+// Option changes how Encrypt treats its input.
+type Option func(o *options)
+
+type options struct {
+	rejectShortInput bool
+}
+
+// WithRejectShortInput makes Encrypt return an error for a plaintext of less than one block, as MIT krb5 and OpenSSL do.
+// By default it is padded with zeros to one block, as RFC 3962 Section 5 specifies.
+//
+// Warning: the length of a plaintext that was padded is lost, and Decrypt returns the whole block. The encryption types
+// of RFC 3962 and RFC 8009 are not affected, as their plaintext starts with a confounder of one block. Use this option
+// for any other plaintext whose length is not known to be sufficient.
+func WithRejectShortInput(value bool) Option {
+	return func(o *options) {
+		o.rejectShortInput = value
+	}
+}
+
+// Encrypt the message with the key and the initial vector. A plaintext of less than one block is padded to one block;
+// see WithRejectShortInput.
 // Returns: next iv, ciphertext bytes, error.
-func Encrypt(key, iv, plaintext []byte) ([]byte, []byte, error) {
+func Encrypt(key, iv, plaintext []byte, opts ...Option) ([]byte, []byte, error) {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	l := len(plaintext)
 
 	if len(iv) != aes.BlockSize {
 		return []byte{}, []byte{}, fmt.Errorf("iv length %d does not equal the block size %d", len(iv), aes.BlockSize)
 	}
-	// Ciphertext stealing needs at least one full block; shorter plaintext would be zero padded and its length lost.
+
 	if l < aes.BlockSize {
+		if !o.rejectShortInput {
+			// RFC 3962 Section 5: input smaller than one block is padded at the end to one block.
+			plaintext = append(append(make([]byte, 0, aes.BlockSize), plaintext...), make([]byte, aes.BlockSize-l)...)
+
+			return Encrypt(key, iv, plaintext)
+		}
+
 		return []byte{}, []byte{}, fmt.Errorf("plaintext is not large enough. It is less than one block size. Blocksize:%v; Plaintext:%v", aes.BlockSize, l)
 	}
 

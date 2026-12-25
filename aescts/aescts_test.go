@@ -87,7 +87,7 @@ func TestAesCts_InvalidInput(t *testing.T) {
 	}
 
 	for _, n := range []int{0, 1, 15} {
-		_, _, err := Encrypt(key, iv, make([]byte, n)) //nolint:gosec // The test uses fixed values.
+		_, _, err := Encrypt(key, iv, make([]byte, n), WithRejectShortInput(true)) //nolint:gosec // The test uses fixed values.
 		assert.Error(t, err, "plaintext length %d", n)
 	}
 }
