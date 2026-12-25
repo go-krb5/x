@@ -4,6 +4,8 @@
 
 package ndr
 
+import "reflect"
+
 // Struct tag values.
 const (
 	TagConformant = "conformant"
@@ -44,6 +46,9 @@ const (
 
 const defaultMaxObjectBuffer = 16 << 20 // 16MB.
 
+// maxReferentDepth bounds the recursion for a type that contains pointers to itself, whose depth the stream decides.
+const maxReferentDepth = 1000
+
 // Byte sizes of primitive types.
 const (
 	SizeBool   = 1
@@ -67,6 +72,8 @@ const (
 	subStringArrayTagNullTerminated = `ndr:"varying,X-subStringArray,nullterminated"`
 	subStringArrayValue             = "X-subStringArray"
 )
+
+var nullableType = reflect.TypeFor[Nullable]()
 
 const ndrNameSpace = "ndr"
 
