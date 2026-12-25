@@ -36,9 +36,10 @@ func (ft FileTime) MSEpoch() int64 {
 	return (int64(ft.HighDateTime) << 32) + int64(ft.LowDateTime)
 }
 
-// Unix returns the FileTime as a Unix time, the number of seconds elapsed since January 1, 1970 UTC.
+// Unix returns the FileTime as a Unix time, the number of seconds elapsed since January 1, 1970 UTC. A fraction of a
+// second is rounded down, as it is by Time.
 func (ft FileTime) Unix() int64 {
-	return (ft.MSEpoch() - unixEpochDiff) / 10000000
+	return ft.Time().Unix()
 }
 
 // GetFileTime returns a FileTime type from the provided Golang Time type.
