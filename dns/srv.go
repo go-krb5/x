@@ -75,36 +75,44 @@ func orderSRV(addrs []*net.SRV) (int, map[int]*net.SRV) {
 }
 
 func weightedOrder(srvs []*net.SRV) map[int]*net.SRV {
-	remaining := make([]*net.SRV, len(srvs))
-	copy(remaining, srvs)
+	remaining := make([]*net.SRV, 0, len(srvs))
 
-	var sum int
+	// RFC 2782: those with weight 0 are placed at the beginning of the list.
+	for _, zero := range []bool{true, false} {
+		for _, s := range srvs {
+			if (s.Weight == 0) == zero {
+				remaining = append(remaining, s)
+			}
+		}
+	}
+
+	var sum int64
 	for _, s := range remaining {
-		sum += int(s.Weight)
+		sum += int64(s.Weight)
 	}
 
 	osrv := make(map[int]*net.SRV, len(remaining))
 
 	for o := 1; len(remaining) > 0; o++ {
-		i := 0
-
-		if sum > 0 {
-			// Select the first record whose running sum of weights exceeds a uniform random number below the sum.
-			n := rand.Intn(sum) //nolint:gosec // Balancing load does not need a secure source.
-
-			running := 0
-			for i = range remaining {
-				running += int(remaining[i].Weight)
-				if running > n {
-					break
-				}
-			}
-		}
-
+		i := selectSRV(remaining, rand.Int63n(sum*weightScale+1)) //nolint:gosec // Balancing load does not need a secure source.
 		osrv[o] = remaining[i]
-		sum -= int(remaining[i].Weight)
+		sum -= int64(remaining[i].Weight)
 		remaining = append(remaining[:i], remaining[i+1:]...)
 	}
 
 	return osrv
+}
+
+// selectSRV returns the index of the first record whose running sum of weights is greater than or equal to n, which is
+// between 0 and the sum of the weights inclusive in units of 1/weightScale.
+func selectSRV(srvs []*net.SRV, n int64) int {
+	var running int64
+
+	for i, s := range srvs {
+		if running += int64(s.Weight) * weightScale; running >= n {
+			return i
+		}
+	}
+
+	return len(srvs) - 1
 }
