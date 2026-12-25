@@ -19,5 +19,5 @@ type GroupMembership struct {
 type DomainGroupMembership struct {
 	DomainID   RPCSID `ndr:"pointer"`
 	GroupCount uint32
-	GroupIDs   []GroupMembership `ndr:"pointer,conformant"` // Size is value of GroupCount.
+	GroupIDs   []GroupMembership `ndr:"pointer,conformant,size_is:GroupCount"` // Size is value of GroupCount.
 }

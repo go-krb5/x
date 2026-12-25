@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/go-krb5/x/rpc/ndr"
 )
@@ -50,6 +51,16 @@ func Test_RPCSIDDecode(t *testing.T) {
 
 		assert.Equal(t, test.SID, a.SID.String(), "SID not as expected for test %d", i+1)
 	}
+}
+
+func TestDecodeNullSIDShouldClearValue(t *testing.T) {
+	b, err := ndr.Marshal(new(KerbSidAndAttributes))
+	require.NoError(t, err)
+
+	have := &KerbSidAndAttributes{SID: RPCSID{Revision: 1, SubAuthorityCount: 1, SubAuthority: []uint32{21}}, Attributes: 7}
+
+	require.NoError(t, ndr.NewDecoder(bytes.NewReader(b)).Decode(have))
+	assert.Equal(t, new(KerbSidAndAttributes), have)
 }
 
 type testSIDStruct struct {
