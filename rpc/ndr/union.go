@@ -21,7 +21,7 @@ type Union interface {
 	SwitchFunc(t interface{}) string
 }
 
-func (dec *Decoder) isUnion(field reflect.Value, tag reflect.StructTag) (r reflect.Value, err error) {
+func (dec *Decoder) isUnion(field reflect.Value, tag reflect.StructTag) (r, c reflect.Value, err error) {
 	ndrTag := parseTags(tag)
 	if !ndrTag.HasValue(TagUnionTag) {
 		return
@@ -33,9 +33,9 @@ func (dec *Decoder) isUnion(field reflect.Value, tag reflect.StructTag) (r refle
 	// the first part of the union representation. The copy is read in the discriminant's own representation, so an
 	// enum discriminant occupies two octets whatever the width of its Go type.
 	if !ndrTag.HasValue(TagEncapsulated) {
-		c := reflect.New(field.Type()).Elem()
+		c = reflect.New(field.Type()).Elem()
 		if err = dec.fill(c, discriminantTag(ndrTag), &[]deferedPtr{}); err != nil {
-			return r, fmt.Errorf("could not read union discriminant: %v", err)
+			return r, c, fmt.Errorf("could not read union discriminant: %v", err)
 		}
 	}
 

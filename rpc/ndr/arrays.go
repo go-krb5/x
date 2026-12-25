@@ -209,6 +209,10 @@ func (dec *Decoder) fillUniDimensionalConformantArray(v reflect.Value, tag refle
 		return err
 	}
 
+	if err := dec.checkSize(parseTags(tag), m); err != nil {
+		return err
+	}
+
 	n := int(m)
 	if err := dec.checkAllocatable(v.Type().Elem(), n); err != nil {
 		return err
@@ -265,7 +269,7 @@ func (dec *Decoder) fillMultiDimensionalConformantArray(v reflect.Value, d int, 
 	})
 }
 
-func (dec *Decoder) fillVaryingArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
+func (dec *Decoder) fillVaryingArray(v reflect.Value, tag reflect.StructTag, counts tags, def *[]deferedPtr) error {
 	d, t := sliceDimensions(v.Type())
 	if d > 1 {
 		err := dec.fillMultiDimensionalVaryingArray(v, t, d, tag, def)
@@ -273,7 +277,7 @@ func (dec *Decoder) fillVaryingArray(v reflect.Value, tag reflect.StructTag, def
 			return err
 		}
 	} else {
-		err := dec.fillUniDimensionalVaryingArray(v, tag, def)
+		err := dec.fillUniDimensionalVaryingArray(v, tag, counts, def)
 		if err != nil {
 			return err
 		}
@@ -282,7 +286,7 @@ func (dec *Decoder) fillVaryingArray(v reflect.Value, tag reflect.StructTag, def
 	return nil
 }
 
-func (dec *Decoder) fillUniDimensionalVaryingArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
+func (dec *Decoder) fillUniDimensionalVaryingArray(v reflect.Value, tag reflect.StructTag, counts tags, def *[]deferedPtr) error {
 	o, err := dec.readUint32()
 	if err != nil {
 		return fmt.Errorf("could not read offset of uni-dimensional varying array: %v", err)
@@ -291,6 +295,10 @@ func (dec *Decoder) fillUniDimensionalVaryingArray(v reflect.Value, tag reflect.
 	s, err := dec.readUint32()
 	if err != nil {
 		return fmt.Errorf("could not establish actual count of uni-dimensional varying array: %v", err)
+	}
+
+	if err := dec.checkVariance(counts, o, s); err != nil {
+		return err
 	}
 
 	t := v.Type()
@@ -341,6 +349,10 @@ func (dec *Decoder) fillMultiDimensionalVaryingArray(v reflect.Value, t reflect.
 		s, err := dec.readUint32()
 		if err != nil {
 			return fmt.Errorf("could not read size of dimension %d: %v", i+1, err)
+		}
+
+		if err = dec.checkVariance(tags{}, off, s); err != nil {
+			return fmt.Errorf("dimension %d: %v", i+1, err)
 		}
 
 		if l[i], err = dec.arrayBound(off, s); err != nil {
@@ -411,6 +423,15 @@ func (dec *Decoder) fillUniDimensionalConformantVaryingArray(v reflect.Value, ta
 		return fmt.Errorf("could not establish actual count of uni-dimensional conformant varying array: %v", err)
 	}
 
+	ndrTag := parseTags(tag)
+	if err = dec.checkSize(ndrTag, m); err != nil {
+		return err
+	}
+
+	if err = dec.checkVariance(ndrTag, o, s); err != nil {
+		return err
+	}
+
 	if uint64(m) < uint64(o)+uint64(s) {
 		return errors.New("max count is less than the offset plus actual count")
 	}
@@ -473,6 +494,10 @@ func (dec *Decoder) fillMultiDimensionalConformantVaryingArray(v reflect.Value, 
 		s, err := dec.readUint32()
 		if err != nil {
 			return fmt.Errorf("could not read actual count of dimension %d: %v", i+1, err)
+		}
+
+		if err = dec.checkVariance(tags{}, off, s); err != nil {
+			return fmt.Errorf("dimension %d: %v", i+1, err)
 		}
 
 		c[i] = int(s)

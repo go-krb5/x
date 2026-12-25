@@ -10,15 +10,14 @@ import (
 	"reflect"
 )
 
-func (enc *Encoder) precedingMax() (uint32, error) {
+func (enc *Encoder) precedingMax() error {
 	if len(enc.conformantMax) == 0 {
-		return 0, errors.New("no hoisted conformant max count available: this arrangement of conformant arrays is not supported")
+		return errors.New("no hoisted conformant max count available: this arrangement of conformant arrays is not supported")
 	}
 
-	m := enc.conformantMax[0]
 	enc.conformantMax = enc.conformantMax[1:]
 
-	return m, nil
+	return nil
 }
 
 func conformantSlots(s interface{}, tag reflect.StructTag, commonStringLength bool) int {
@@ -186,14 +185,13 @@ func (enc *Encoder) writeConformantArray(v reflect.Value, tag reflect.StructTag,
 
 func (enc *Encoder) writeUniDimensionalConformantArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	// The max count was hoisted to the front of the structure; consume it.
-	m, err := enc.precedingMax()
-	if err != nil {
+	if err := enc.precedingMax(); err != nil {
 		return err
 	}
 	// Array data is aligned to its element type even when no element follows, as MIDL generated stubs do.
 	enc.ensureAlignment(typeAlignment(v.Type().Elem(), tag))
 
-	for i := 0; i < int(m); i++ {
+	for i := 0; i < v.Len(); i++ {
 		if err := enc.fill(v.Index(i), tag, def); err != nil {
 			return fmt.Errorf("could not write index %d of uni-dimensional conformant array: %v", i, err)
 		}
@@ -204,15 +202,13 @@ func (enc *Encoder) writeUniDimensionalConformantArray(v reflect.Value, tag refl
 
 func (enc *Encoder) writeMultiDimensionalConformantArray(v reflect.Value, d int, tag reflect.StructTag, def *[]deferedPtr) error {
 	// The max size of each dimension was hoisted to the front; consume them.
-	l := make([]int, d)
-	for i := range l {
-		m, err := enc.precedingMax()
-		if err != nil {
+	for i := 0; i < d; i++ {
+		if err := enc.precedingMax(); err != nil {
 			return err
 		}
-
-		l[i] = int(m)
 	}
+
+	l := sliceDimLengths(v, d)
 	// Write each element in the same permutation order the decoder reads.
 	_, et := sliceDimensions(v.Type())
 	enc.ensureAlignment(typeAlignment(et, tag))
@@ -290,7 +286,7 @@ func (enc *Encoder) writeConformantVaryingArray(v reflect.Value, tag reflect.Str
 
 func (enc *Encoder) writeUniDimensionalConformantVaryingArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	// The max count was hoisted to the front of the structure; consume it.
-	if _, err := enc.precedingMax(); err != nil {
+	if err := enc.precedingMax(); err != nil {
 		return err
 	}
 
@@ -315,14 +311,10 @@ func (enc *Encoder) writeUniDimensionalConformantVaryingArray(v reflect.Value, t
 
 func (enc *Encoder) writeMultiDimensionalConformantVaryingArray(v reflect.Value, t reflect.Type, d int, tag reflect.StructTag, def *[]deferedPtr) error {
 	// The max size of each dimension was hoisted to the front; consume them.
-	m := make([]int, d)
-	for i := range m {
-		n, err := enc.precedingMax()
-		if err != nil {
+	for i := 0; i < d; i++ {
+		if err := enc.precedingMax(); err != nil {
 			return err
 		}
-
-		m[i] = int(n)
 	}
 
 	l := sliceDimLengths(v, d)

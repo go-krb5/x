@@ -70,7 +70,7 @@ func (enc *Encoder) writeStringsArray(v reflect.Value, tag reflect.StructTag, de
 		}
 
 		for i := 0; i < n; i++ {
-			if _, err := enc.precedingMax(); err != nil {
+			if err := enc.precedingMax(); err != nil {
 				return err
 			}
 		}
