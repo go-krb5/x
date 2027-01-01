@@ -62,9 +62,14 @@ func (enc *Encoder) writeStringsArray(v reflect.Value, tag reflect.StructTag, de
 
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagConformant) {
-		// The per-dimension max counts and the common string max were hoisted
+		// The per-dimension max counts and any common string max were hoisted
 		// to the front of the structure; consume them.
-		for i := 0; i < d+1; i++ {
+		n := d
+		if enc.CommonStringLength {
+			n++
+		}
+
+		for i := 0; i < n; i++ {
 			if _, err := enc.precedingMax(); err != nil {
 				return err
 			}
@@ -72,6 +77,11 @@ func (enc *Encoder) writeStringsArray(v reflect.Value, tag reflect.StructTag, de
 	}
 
 	tag = subStringTag(ndrTag)
+	if ndrTag.HasValue(TagConformant) && !enc.CommonStringLength {
+		// MS-RPCE 2.2.4.4: each string is represented as it would be outside an array.
+		tag = withStringMax(tag)
+	}
+
 	if ndrTag.HasValue(TagConformant) && !ndrTag.HasValue(TagVarying) {
 		// C706 14.3.5: a non-varying array of strings carries no offsets or actual counts of its own.
 		enc.ensureAlignment(typeAlignment(t, tag))

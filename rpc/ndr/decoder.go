@@ -21,6 +21,13 @@ type Decoder struct {
 	// large read. Zero selects defaultMaxObjectBuffer.
 	MaxObjectBufferLength int
 
+	// CommonStringLength decodes conformant arrays of strings in the form of C706 14.3.5, in which one maximum count
+	// that all strings share precedes the array. MS-RPCE 2.2.4.4 overrides that: each string has its own maximum count,
+	// which is what is used by default.
+	//
+	// Warning: the two forms cannot be told apart by looking at the stream, so this must match the peer.
+	CommonStringLength bool
+
 	src           *bufio.Reader       // the octet stream.
 	r             *bufio.Reader       // current source: the stream for headers, the object buffer for a body.
 	common        bool                // whether the stream's common header has been read.
@@ -99,6 +106,10 @@ func (dec *Decoder) Decode(s any) error {
 	// The private header MUST be aligned on an 8-byte boundary.
 	dec.ensureAlignment(8)
 
+	if v := getReflectValue(s); isPrimitive(v) {
+		return dec.decodePrimitive(v)
+	}
+
 	err := dec.readPrivateHeader()
 	if err != nil {
 		return err
@@ -121,9 +132,7 @@ func (dec *Decoder) Decode(s any) error {
 		return Errorf("could not read object buffer: %v", err)
 	}
 
-	dec.r = bufio.NewReader(bytes.NewReader(body))
-	dec.limit = dec.pos + len(body)
-	dec.objLen = len(body)
+	dec.setObjectBuffer(body)
 
 	// The next 4 bytes are the referent id of the unique pointer to the top-level type. A NULL pointer has no
 	// referent, so there is no type to decode into s.
@@ -137,6 +146,29 @@ func (dec *Decoder) Decode(s any) error {
 	}
 
 	return dec.process(s, reflect.StructTag(""))
+}
+
+func (dec *Decoder) setObjectBuffer(body []byte) {
+	dec.r = bufio.NewReader(bytes.NewReader(body))
+	dec.limit = dec.pos + len(body)
+	dec.objLen = len(body)
+}
+
+// decodePrimitive reads a top-level primitive type, which has no private header and is padded to 8 octets. MS-RPCE
+// 2.2.6.3.
+func (dec *Decoder) decodePrimitive(v reflect.Value) error {
+	body, err := io.ReadAll(io.LimitReader(dec.src, 8))
+	if err != nil {
+		return Errorf("could not read primitive type: %v", err)
+	}
+
+	dec.setObjectBuffer(body)
+
+	if err = dec.fill(v, "", &[]deferedPtr{}); err != nil {
+		return Errorf("could not decode: %v", err)
+	}
+
+	return nil
 }
 
 func (dec *Decoder) process(s any, tag reflect.StructTag) error {
@@ -243,8 +275,8 @@ func (dec *Decoder) conformantScan(s any, tag reflect.StructTag) error {
 		for i := 0; i < d; i++ {
 			dec.conformantMax = append(dec.conformantMax, uint32(0))
 		}
-		// For string arrays there is a common max for the strings within the array.
-		if t.Kind() == reflect.String {
+		// C706 14.3.5 has a common max for the strings within the array.
+		if t.Kind() == reflect.String && dec.CommonStringLength {
 			dec.conformantMax = append(dec.conformantMax, uint32(0))
 		}
 	}
@@ -384,25 +416,13 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		v.SetInt(i)
 	case reflect.String:
 		ndrTag := parseTags(tag)
-		conformant := ndrTag.HasValue(TagConformant)
 		// strings are always varying so this is assumed without an explicit tag.
-		var (
-			s   string
-			err error
-		)
-		if conformant {
-			s, err = dec.readString(true)
-			if err != nil {
-				return fmt.Errorf("could not fill with conformant varying string: %v", err)
-			}
-		} else {
-			s, err = dec.readString(false)
-			if err != nil {
-				return fmt.Errorf("could not fill with varying string: %v", err)
-			}
+		str, err := dec.readString(ndrTag)
+		if err != nil {
+			return fmt.Errorf("could not fill string: %v", err)
 		}
 
-		v.SetString(s)
+		v.SetString(str)
 	case reflect.Float32:
 		i, err := dec.readFloat32()
 		if err != nil {
@@ -537,7 +557,7 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 				// Its hoisted conformant max counts were still read from the front of
 				// the structure, so discard them to keep the consume order aligned
 				// with the scan order.
-				for j := 0; j < conformantSlots(v.Field(i), structTag); j++ {
+				for j := 0; j < conformantSlots(v.Field(i), structTag, dec.CommonStringLength); j++ {
 					if _, err := dec.precedingMax(); err != nil {
 						return err
 					}

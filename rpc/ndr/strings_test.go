@@ -66,6 +66,7 @@ func Test_readConformantStringUniDimensionalArray(t *testing.T) {
 	b, _ := hex.DecodeString(hexStr)
 	a := new(TestStructWithConformantVaryingStringUniArray)
 	dec := NewDecoder(bytes.NewReader(b))
+	dec.CommonStringLength = true
 
 	err := dec.Decode(a)
 	if err != nil {
@@ -95,6 +96,7 @@ func Test_readConformantStringMultiDimensionalArray(t *testing.T) {
 	b, _ := hex.DecodeString(hexStr)
 	a := new(TestStructWithConformantVaryingStringMultiArray)
 	dec := NewDecoder(bytes.NewReader(b))
+	dec.CommonStringLength = true
 
 	err := dec.Decode(a)
 	if err != nil {
@@ -236,12 +238,18 @@ func TestConformantStringArrayHasNoArrayVariance(t *testing.T) {
 	require.NoError(t, err)
 
 	var got structWithConformantStringArray
-	require.NoError(t, NewDecoder(bytes.NewReader(b)).Decode(&got))
+
+	dec := NewDecoder(bytes.NewReader(b))
+	dec.CommonStringLength = true
+	require.NoError(t, dec.Decode(&got))
 	assert.Equal(t, []string{"a", "bc"}, got.A)
 
-	enc, err := Marshal(&got)
-	require.NoError(t, err)
-	assert.Equal(t, hex.EncodeToString(b), hex.EncodeToString(enc))
+	var buf bytes.Buffer
+
+	enc := NewEncoder(&buf)
+	enc.CommonStringLength = true
+	require.NoError(t, enc.Encode(&got))
+	assert.Equal(t, hex.EncodeToString(b), hex.EncodeToString(buf.Bytes()))
 }
 
 func TestDecodeRejectsStringOffset(t *testing.T) {

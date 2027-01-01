@@ -10,6 +10,13 @@ import (
 	"unicode/utf16"
 )
 
+func withStringMax(tag reflect.StructTag) reflect.StructTag {
+	ndrTag := parseTags(tag)
+	ndrTag.Values = append(ndrTag.Values, stringMaxValue)
+
+	return ndrTag.StructTag()
+}
+
 func subStringTag(ndrTag tags) reflect.StructTag {
 	if ndrTag.HasValue(TagNullTerminated) {
 		return reflect.StructTag(subStringArrayTagNullTerminated)
@@ -26,14 +33,25 @@ func uint16SliceToString(a []uint16) string {
 	return string(utf16.Decode(a))
 }
 
-func (dec *Decoder) readString(conformant bool) (string, error) {
-	var m uint32
+func (dec *Decoder) readString(ndrTag tags) (string, error) {
+	var (
+		m   uint32
+		err error
+	)
 
-	if conformant {
-		var err error
+	conformant := true
+
+	switch {
+	case ndrTag.HasValue(stringMaxValue):
+		if m, err = dec.readUint32(); err != nil {
+			return "", fmt.Errorf("could not read string max count: %v", err)
+		}
+	case ndrTag.HasValue(TagConformant):
 		if m, err = dec.precedingMax(); err != nil {
 			return "", err
 		}
+	default:
+		conformant = false
 	}
 
 	o, err := dec.readUint32()
@@ -75,6 +93,8 @@ func (dec *Decoder) readStringsArray(v reflect.Value, tag reflect.StructTag, def
 
 	var m []int
 
+	sub := reflect.StructTag(subStringArrayTag)
+
 	if ndrTag.HasValue(TagConformant) {
 		for i := 0; i < d; i++ {
 			n, err := dec.precedingMax()
@@ -84,13 +104,17 @@ func (dec *Decoder) readStringsArray(v reflect.Value, tag reflect.StructTag, def
 
 			m = append(m, int(n))
 		}
-		// The common max count of the strings; each string carries its own offset and actual count.
-		if _, err := dec.precedingMax(); err != nil {
-			return err
+
+		if dec.CommonStringLength {
+			// C706 14.3.5: the common max count of the strings. Each string carries its own offset and actual count.
+			if _, err := dec.precedingMax(); err != nil {
+				return err
+			}
+		} else {
+			// MS-RPCE 2.2.4.4: each string is represented as it would be outside an array.
+			sub = withStringMax(sub)
 		}
 	}
-
-	sub := reflect.StructTag(subStringArrayTag)
 
 	var err error
 	if ndrTag.HasValue(TagConformant) && !ndrTag.HasValue(TagVarying) {

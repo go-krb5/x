@@ -123,7 +123,7 @@ func TestEncodeStrings(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			roundTripBody(t, test.name, test.vector, test.target)
+			roundTripBody(t, test.name, test.vector, test.target, true)
 		})
 	}
 }
@@ -290,24 +290,27 @@ func TestEncodeZeroConformantInsidePointerStruct(t *testing.T) {
 		"zero-element conformant array must round-trip as an empty array")
 }
 
-func roundTripBody(t *testing.T, name, vector string, target any) {
+func roundTripBody(t *testing.T, name, vector string, target any, common ...bool) {
 	t.Helper()
 
 	b, err := hex.DecodeString(vector)
 	require.NoError(t, err, "%s: could not decode hex vector", name)
 
 	dec := NewDecoder(bytes.NewReader(b))
+	dec.CommonStringLength = len(common) > 0
 	require.NoError(t, dec.Decode(target), "%s: could not decode", name)
 
 	var buf bytes.Buffer
 
 	enc := NewEncoder(&buf)
+	enc.CommonStringLength = len(common) > 0
 	require.NoError(t, enc.Encode(target), "%s: could not encode", name)
 
 	got := buf.Bytes()
 
 	reDecoded := reflect.New(reflect.TypeOf(target).Elem()).Interface()
 	reDec := NewDecoder(bytes.NewReader(got))
+	reDec.CommonStringLength = len(common) > 0
 	require.NoError(t, reDec.Decode(reDecoded), "%s: could not re-decode", name)
 	consumed := reDec.pos
 

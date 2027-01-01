@@ -22,6 +22,13 @@ type Encoder struct {
 	// default when this is nil, or binary.BigEndian.
 	Endianness binary.ByteOrder
 
+	// CommonStringLength encodes conformant arrays of strings in the form of C706 14.3.5, in which one maximum count
+	// that all strings share precedes the array. MS-RPCE 2.2.4.4 overrides that: each string has its own maximum count,
+	// which is what is used by default.
+	//
+	// Warning: the two forms cannot be told apart by looking at the stream, so this must match the peer.
+	CommonStringLength bool
+
 	w             io.Writer     // destination of the encoded data.
 	buf           *bytes.Buffer // assembles the whole stream so alignment is relative to byte 0.
 	ch            CommonHeader  // NDR common header (provides endianness).
@@ -124,6 +131,17 @@ func (enc *Encoder) Encode(s any) error {
 	// placeholder is emitted and backfilled.
 	enc.ensureAlignment(8)
 
+	if v := getReflectValue(s); isPrimitive(v) {
+		// MS-RPCE 2.2.6.3: a top-level primitive type has no private header and is padded to 8 octets.
+		if err := enc.fill(v, "", &[]deferedPtr{}); err != nil {
+			return Errorf("could not encode: %v", err)
+		}
+
+		enc.ensureAlignment(8)
+
+		return enc.flush()
+	}
+
 	ph := enc.buf.Len()
 	if err := enc.writePrivateHeader(0); err != nil {
 		return err
@@ -152,6 +170,11 @@ func (enc *Encoder) Encode(s any) error {
 	out := enc.buf.Bytes()
 	enc.ch.Endianness.PutUint32(out[ph:ph+4], uint32(objLen)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 
+	return enc.flush()
+}
+
+func (enc *Encoder) flush() error {
+	out := enc.buf.Bytes()
 	n, err := enc.w.Write(out)
 	enc.base += n
 	// The common header is only part of the stream once it has been written,
@@ -282,8 +305,8 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 		for i := 0; i < d; i++ {
 			enc.conformantMax = append(enc.conformantMax, uint32(dims[i])) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		}
-		// For string arrays there is a common max for the strings within the array.
-		if t.Kind() == reflect.String {
+		// C706 14.3.5 has a common max for the strings within the array.
+		if t.Kind() == reflect.String && enc.CommonStringLength {
 			enc.conformantMax = append(enc.conformantMax, uint32(maxStringUTF16Len(v, ndrTag.HasValue(TagNullTerminated)))) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		}
 	}
@@ -292,7 +315,7 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 }
 
 func (enc *Encoder) skipConformantMax(s any, tag reflect.StructTag) error {
-	for i := 0; i < conformantSlots(s, tag); i++ {
+	for i := 0; i < conformantSlots(s, tag, enc.CommonStringLength); i++ {
 		if _, err := enc.precedingMax(); err != nil {
 			return err
 		}
@@ -403,8 +426,15 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	case reflect.String:
 		ndrTag := parseTags(tag)
 		conformant := ndrTag.HasValue(TagConformant)
+
 		nullTerminated := ndrTag.HasValue(TagNullTerminated)
 		// strings are always varying so this is assumed without an explicit tag.
+		if ndrTag.HasValue(stringMaxValue) {
+			if err := enc.writeUint32(uint32(stringUTF16Len(v.String(), nullTerminated))); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
+				return fmt.Errorf("could not write string max count: %v", err)
+			}
+		}
+
 		if conformant {
 			if err := enc.writeConformantVaryingString(v.String(), nullTerminated); err != nil {
 				return fmt.Errorf("could not write conformant varying string: %v", err)

@@ -71,6 +71,8 @@ const (
 	subStringArrayTag               = `ndr:"varying,X-subStringArray"`
 	subStringArrayTagNullTerminated = `ndr:"varying,X-subStringArray,nullterminated"`
 	subStringArrayValue             = "X-subStringArray"
+	// stringMaxValue marks a string whose maximum count directly precedes it, rather than being hoisted.
+	stringMaxValue = "X-stringMax"
 )
 
 var nullableType = reflect.TypeFor[Nullable]()
