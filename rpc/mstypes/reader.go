@@ -105,7 +105,9 @@ func (r *Reader) UTF16String(n int) (str string, err error) {
 }
 
 // ReadBytes returns a number of bytes from the byte stream. The allocation grows as the bytes are read, so a large n
-// from untrusted data does not allocate more than the stream holds.
+// from untrusted data allocates at most 10 MiB before the stream has to hold that much.
+//
+// ASVS v5.0.0-1.4.1 (L2 / FULL): a length can't be negative, and at most 10 MiB are allocated before data arrives.
 func (r *Reader) ReadBytes(n int) ([]byte, error) {
 	if n < 0 {
 		return nil, fmt.Errorf("error reading bytes from stream: invalid length %d", n)

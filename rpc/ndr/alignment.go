@@ -6,7 +6,7 @@ package ndr
 
 import "reflect"
 
-// NDR alignment of constructed types, per C706 section 14.2.2.
+// NDR alignment of constructed types, per C706 section 14.3.2.
 //
 // A structure is aligned in the octet stream to the largest of the alignments
 // of the fields it contains, with an alignment gap preceding it so that its
@@ -17,6 +17,8 @@ import "reflect"
 // union or an array", but their alignments do contribute to the alignment of a
 // structure that contains them.
 
+// C706 §14.3.2 (INFO / PARTIAL): the alignment of a structure is the largest one of its members. A Go structure that is
+// only a union is aligned in the same way, although NDR doesn't align a union itself.
 func typeAlignment(t reflect.Type, tag reflect.StructTag) int {
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
@@ -32,6 +34,7 @@ func typeAlignment(t reflect.Type, tag reflect.StructTag) int {
 	return alignmentOf(t)
 }
 
+// C706 §14.2.2 (INFO / FULL): a primitive type is aligned to its size.
 func alignmentOf(t reflect.Type) int {
 	if t == nil {
 		return 1

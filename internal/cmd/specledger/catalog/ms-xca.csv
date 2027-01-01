@@ -1,0 +1,21 @@
+section,qualifier,summary,status,reason
+2.1.4.2,INFO,Huffman codes are built with at most 15 bits.,NONE,Only decompression is implemented.
+2.1.4.3,SHOULD,"The symbol 256 is written after the data, for implementations which need it.",NONE,Only decompression is implemented.
+2.1.4.3,INFO,The table and the codes are written for each block.,NONE,Only decompression is implemented.
+2.2.4,MUST,"The table for decoding is equivalent, a block has space for its table, and no access is outside of the buffers.",,
+2.2.4,SHOULD,A faster method than the simple table is used.,,
+2.2.4,MAY,The simple table is used.,,
+2.2.4,INFO,Decompression with LZ77 and Huffman.,,
+2.3,INFO,Compression with plain LZ77.,NONE,Only decompression is implemented.
+2.4.4,MUST,An access outside of the buffers is an error.,,
+2.4.4,INFO,Decompression with plain LZ77.,,
+2.5.1.1,INFO,The format of a buffer with LZNT1.,,
+2.5.1.2,MUST,"The header of a chunk has the signature 3, and its size is known before it is decompressed.",,
+2.5.1.3,INFO,A flag octet is followed by eight elements.,,
+2.5.1.4,MUST,An element is a literal or a compressed word.,,
+2.5.1.4,INFO,"The displacement and length of a compressed word have 16 bits together, which depend on the position.",,
+2.5.3,INFO,Compression with LZNT1.,NONE,Only decompression is implemented.
+2.5.4,INFO,Decompression with LZNT1.,,
+3.1,INFO,Examples with LZ77.,N/A,"They are examples, which the tests of internal/xpress have."
+3.2,INFO,Examples with LZ77 and Huffman.,N/A,"They are examples, which the tests of internal/xpress have."
+3.3,INFO,Examples with LZNT1.,N/A,"They are examples, which the tests of internal/xpress have."

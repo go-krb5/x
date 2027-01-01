@@ -15,6 +15,8 @@ import (
 // implement RawBytes interface.
 
 // RawBytes interface should be implemented if reading just a number of bytes from the NDR stream.
+//
+// C706 §14.2.7 (INFO / FULL): the octets are copied without a conversion.
 type RawBytes interface {
 	Size(interface{}) int
 }

@@ -20,6 +20,7 @@ import (
 
 // Here are some standard tags and classes.
 
+// X.690 §8.1.2 (MUST / FULL): the class, the number and the bit for constructed encodings are all kept.
 type tagAndLength struct {
 	class, tag, length int
 	isCompound         bool
@@ -63,6 +64,9 @@ type fieldParameters struct {
 // Given a tag string with the format specified in the package comment,
 // parseFieldParameters will parse it into a fieldParameters structure,
 // ignoring unknown parts of the string.
+//
+// ASVS v5.0.0-2.2.1 (L1 / PARTIAL): a parameter that is unknown or has an invalid number is ignored without an error,
+// so check the tags of your types for typing mistakes.
 func parseFieldParameters(str string) (ret fieldParameters) { //nolint:gocyclo // One switch over the kinds of value.
 	var part string
 	for len(str) > 0 {

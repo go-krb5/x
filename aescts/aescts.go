@@ -33,6 +33,25 @@ func WithRejectShortInput(value bool) Option {
 // Encrypt the message with the key and the initial vector. A plaintext of less than one block is padded to one block;
 // see WithRejectShortInput.
 // Returns: next iv, ciphertext bytes, error.
+//
+// RFC3962 §3 (INFO / FULL): a key of 16 or 32 octets is used as it is, with no weak keys to refuse. One of 24 octets,
+// which RFC 3962 doesn't have, is accepted too and selects AES-192.
+// RFC8009 §2 (INFO / FULL): a key of 16 or 32 octets is used as it is.
+// RFC8009 §5 (INFO / FULL): the encryption is AES in CBC mode with ciphertext stealing. The confounder, the HMAC and
+// the keys are for the caller.
+// ASVS v5.0.0-11.2.1 (L2 / FULL): AES and CBC are those of the Go standard library. Only the ciphertext stealing is of
+// this package, and it is tested with the vectors of RFC 3962 and RFC 8009.
+// ASVS v5.0.0-11.2.3 (L2 / FULL): the shortest key of AES has 128 bits.
+// ASVS v5.0.0-11.2.4 (L3 / PARTIAL): crypto/aes only takes constant time on processors with instructions for AES.
+// ASVS v5.0.0-11.3.1 (L1 / FULL): the mode is CBC and not ECB, and there is no PKCS#1 v1.5 padding.
+// ASVS v5.0.0-11.3.2 (L1 / NONE): CBC is a legacy mode in ASVS. RFC 3962 and RFC 8009 fix it, and Kerberos has no
+// encryption type with AES-GCM.
+// ASVS v5.0.0-11.3.3 (L2 / SCOPE): the ciphertext isn't protected from modification. Use the HMAC of the encryption
+// type with it.
+// ASVS v5.0.0-11.3.4 (L3 / SCOPE): the initial vector is used as it is given. Kerberos has one of zeros, so start each
+// plaintext with a random confounder.
+// ASVS v5.0.0-11.3.5 (L3 / SCOPE): there is no MAC here. RFC 8009 has it over the ciphertext as ASVS wants, and RFC
+// 3962 over the plaintext.
 func Encrypt(key, iv, plaintext []byte, opts ...Option) ([]byte, []byte, error) {
 	var o options
 	for _, opt := range opts {
@@ -48,6 +67,8 @@ func Encrypt(key, iv, plaintext []byte, opts ...Option) ([]byte, []byte, error) 
 	if l < aes.BlockSize {
 		if !o.rejectShortInput {
 			// RFC 3962 Section 5: input smaller than one block is padded at the end to one block.
+			// RFC3962 §5 (MAY / FULL): input shorter than a block is padded with zeros, unless WithRejectShortInput is
+			// used.
 			plaintext = append(append(make([]byte, 0, aes.BlockSize), plaintext...), make([]byte, aes.BlockSize-l)...)
 
 			return Encrypt(key, iv, plaintext)
@@ -63,6 +84,8 @@ func Encrypt(key, iv, plaintext []byte, opts ...Option) ([]byte, []byte, error) 
 
 	mode := cipher.NewCBCEncrypter(block, iv)
 
+	// ASVS v5.0.0-11.7.2 (L3 / NONE): this copy of the plaintext is overwritten with the ciphertext, but the key
+	// schedule isn't cleared after use.
 	m := make([]byte, len(plaintext))
 	copy(m, plaintext)
 
@@ -73,12 +96,14 @@ func Encrypt(key, iv, plaintext []byte, opts ...Option) ([]byte, []byte, error) 
 	/*The initial vector carried out from one encryption for use in a
 	subsequent encryption is the next-to-last block of the encryption
 	output; this is the encrypted form of the last plaintext block.*/
+	// RFC3962 §A (INFO / FULL): one block is encrypted with plain CBC, as there is no block to steal from.
 	if l == aes.BlockSize {
 		mode.CryptBlocks(m, m)
 		// The next iv must not share its backing array with the returned ciphertext.
 		return append([]byte{}, m...), m, nil
 	}
 
+	// RFC3962 §5 (INFO / FULL): the last two blocks are swapped even if the data ends with a whole block.
 	if l%aes.BlockSize == 0 {
 		mode.CryptBlocks(m, m)
 		iv = m[len(m)-aes.BlockSize:]
@@ -114,10 +139,18 @@ func Encrypt(key, iv, plaintext []byte, opts ...Option) ([]byte, []byte, error) 
 	ct = append(ct, lb...)
 	ct = append(ct, pb...)
 
+	// RFC3962 §5 (INFO / FULL): the initial vector to carry over is the next-to-last block of the output.
 	return lb, ct[:l], nil
 }
 
 // Decrypt the ciphertext with the key and the initial vector.
+//
+// RFC3962 §5 (INFO / PARTIAL): the initial vector to carry over isn't returned, so the caller has to take it from the
+// ciphertext.
+// RFC8009 §5 (INFO / PARTIAL): the next cipher state isn't returned. The HMAC has to be verified by the caller before
+// this is called.
+// ASVS v5.0.0-11.2.5 (L3 / FULL): nothing in the plaintext is checked, so no error can serve as a padding oracle.
+// Errors are only for the lengths and the key.
 func Decrypt(key, iv, ciphertext []byte) ([]byte, error) {
 	// Copy the cipher text as golang slices even when passed by value to this method can result in the backing arrays of the calling code value being updated.
 	ct := make([]byte, len(ciphertext))

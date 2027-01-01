@@ -6,6 +6,8 @@ package ndr
 
 import "encoding/binary"
 
+// MS-RPCE §2.2.6.1 (MUST / FULL): the version is 1, the length is 8 in little-endian, and the filler has the value for
+// marshaling.
 func (enc *Encoder) writeCommonHeader() error {
 	enc.ch.Version = protocolVersion
 	enc.ch.HeaderLength = commonHeaderBytes
@@ -40,6 +42,7 @@ func (enc *Encoder) writeCommonHeader() error {
 	return nil
 }
 
+// MS-RPCE §2.2.6.2 (MUST / FULL): the filler is zero.
 func (enc *Encoder) writePrivateHeader(objectBufferLength uint32) error {
 	b := make([]byte, 4)
 	enc.ch.Endianness.PutUint32(b, objectBufferLength)

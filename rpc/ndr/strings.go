@@ -33,6 +33,11 @@ func uint16SliceToString(a []uint16) string {
 	return string(utf16.Decode(a))
 }
 
+// C706 §14.3.4 (MUST / PARTIAL): strings have elements of two octets only. A missing terminator isn't refused, as the
+// strings of MS-DTYP 2.3.10 have none.
+// C706 §14.3.4.1 (MUST / PARTIAL): the offset and the actual count are before the elements. A string without any
+// element isn't refused.
+// C706 §14.3.4.2 (MUST / PARTIAL): the maximum count comes before those. A string without any element isn't refused.
 func (dec *Decoder) readString(ndrTag tags) (string, error) { //nolint:gocyclo // One switch over the kinds of value.
 	var (
 		m   uint32
@@ -70,10 +75,12 @@ func (dec *Decoder) readString(ndrTag tags) (string, error) { //nolint:gocyclo /
 		return "", fmt.Errorf("could not read string actual count: %v", err)
 	}
 	// Windows rejects a string with an offset, which would otherwise place NUL code units before its characters.
+	// MS-RPCE §3.1.1.5.3.2.1.10 (SHOULD / FULL): an offset that isn't zero is refused.
 	if o != 0 {
 		return "", Errorf("string offset %d is not zero", o)
 	}
 
+	// MS-RPCE §3.1.1.5.3.2.1.12 (MUST / FULL): a maximum count below the actual count is refused.
 	if conformant && s > m {
 		return "", Errorf("string actual count %d exceeds its max count %d", s, m)
 	}
@@ -94,7 +101,8 @@ func (dec *Decoder) readString(ndrTag tags) (string, error) { //nolint:gocyclo /
 		}
 	}
 
-	// A NUL that length_is counts is part of the string, as a terminator is not counted. MS-DTYP 2.3.10.
+	// MS-DTYP §2.3.10 (MUST / FULL): the Length decides where the string ends. A NUL that it counts is part of the string,
+	// as it doesn't count a terminator.
 	if _, counted := ndrTag.Map[TagLengthIs]; counted && !ndrTag.HasValue(TagNullTerminated) && !dec.SkipConsistencyChecks {
 		return string(utf16.Decode(a)), nil
 	}
@@ -102,6 +110,8 @@ func (dec *Decoder) readString(ndrTag tags) (string, error) { //nolint:gocyclo /
 	return uint16SliceToString(a), nil
 }
 
+// MS-RPCE §2.2.4.4 (MUST / PARTIAL): in a conformant array each string has its own maximum count. In one that is only
+// varying it isn't read.
 func (dec *Decoder) readStringsArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	d, t := sliceDimensions(v.Type())
 	ndrTag := parseTags(tag)

@@ -58,6 +58,7 @@ func conformantSlots(s interface{}, tag reflect.StructTag, commonStringLength bo
 	return 0
 }
 
+// C706 §14.3.6 (INFO / FULL): a conformant array that isn't the last member is refused.
 func checkConformantPlacement(v reflect.Value) error {
 	t := v.Type()
 	for i := 0; i < t.NumField(); i++ {
@@ -136,6 +137,8 @@ func sliceDimLengths(v reflect.Value, d int) []int {
 	return l
 }
 
+// MS-RPCE §2.2.4.4 (MUST / PARTIAL): the strings in a fixed array are always written as varying ones. The maximum count
+// that each conformant string would have is left out without an error.
 func (enc *Encoder) writeFixedArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	l, t := parseDimensions(v)
 	if t.Kind() == reflect.String {

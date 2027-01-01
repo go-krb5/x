@@ -1,0 +1,38 @@
+section,qualifier,summary,status,reason
+14.1,INFO,The format label says which formats the octet stream has.,N/A,It is for the headers of remote procedure calls. The serialization of MS-RPCE has the header of its section 2.2.6.1.
+14.2.2,INFO,Primitive types are aligned to a multiple of their size.,,
+14.2.3,INFO,"A Boolean is one octet, and is TRUE if it isn't zero.",,
+14.2.4,INFO,A character is one octet of ASCII or EBCDIC.,,
+14.2.5,INFO,"Integers have 1, 2, 4 or 8 octets, in big-endian or little-endian.",,
+14.2.5.1,INFO,An enumerated type is a signed short integer.,,
+14.2.6.1,INFO,Floating-point numbers in the format of IEEE.,,
+14.2.6.2,INFO,Floating-point numbers in the format of VAX.,N/A,MS-RPCE 2.2.6 only permits the format of IEEE.
+14.2.6.3,INFO,Floating-point numbers in the format of Cray.,N/A,MS-RPCE 2.2.6 only permits the format of IEEE.
+14.2.6.4,INFO,Floating-point numbers in the format of IBM.,N/A,MS-RPCE 2.2.6 only permits the format of IEEE.
+14.2.7,INFO,Uninterpreted octets are sent without a conversion.,,
+14.3.2,INFO,A structure is aligned like the largest of its members. Arrays and unions only count for the structure which contains them.,,
+14.3.3.1,INFO,A fixed array has only its elements.,,
+14.3.3.2,INFO,A conformant array has its maximum count before the elements.,,
+14.3.3.3,INFO,A varying array has its offset and actual count before the elements.,,
+14.3.3.4,INFO,A conformant and varying array has all three counts before the elements.,,
+14.3.3.5,INFO,The elements of several dimensions are ordered with the last one varying fastest.,,
+14.3.3.6,INFO,Fixed arrays of several dimensions.,,
+14.3.3.7,INFO,Conformant arrays of several dimensions have the maximum count of each before the elements.,,
+14.3.3.8,INFO,Varying arrays of several dimensions have an offset and actual count for each before the elements.,,
+14.3.3.9,INFO,"Conformant and varying arrays of several dimensions have the maximum counts first, and then the pairs.",,
+14.3.4,MUST,"The elements of a string are characters or octets, and the last one is a terminator.",,
+14.3.4.1,MUST,"A varying string has its offset and actual count first, and at least the terminator.",,
+14.3.4.2,MUST,"A conformant and varying string has all three counts first, and at least the terminator.",,
+14.3.5,INFO,"All strings of an array have the same maximum count, which is only there once.",,
+14.3.6,INFO,A structure has its members in order. A conformant array is only its last member.,,
+14.3.7.1,INFO,The maximum counts of a conformant array move to the start of the outermost structure.,,
+14.3.7.2,INFO,The offsets and actual counts of a conformant and varying array stay in place.,,
+14.3.8,INFO,A union has its discriminant and the selected member.,,
+14.3.9,INFO,"A pipe is a sequence of chunks with an empty one at the end, and isn't in an array, structure, union or pipe.",,
+14.3.10,INFO,"Reference pointers are never NULL, full ones can be aliases, and unique ones can be NULL but not aliases.",,
+14.3.11.1,INFO,"A top-level full pointer is an identifier, chosen from 1 on, and the referent.",,
+14.3.11.2,INFO,A top-level reference pointer is only its referent.,,
+14.3.12.1,INFO,"An embedded full pointer is an identifier, or zero for NULL.",,
+14.3.12.2,INFO,"An embedded reference pointer is an integer without a meaning, and is never NULL.",,
+14.3.12.3,INFO,"The referents of embedded pointers come after the structure or array, in the order of the pointers.",,
+14.4,INFO,The inputs and outputs of a remote procedure call as an octet stream.,N/A,The library makes no remote procedure calls.

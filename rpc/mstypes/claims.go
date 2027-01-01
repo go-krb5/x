@@ -14,6 +14,8 @@ import (
 )
 
 // ClaimsBlob implements https://msdn.microsoft.com/en-us/library/hh554119.aspx
+//
+// MS-ADTS §2.2.18.9 (INFO / FULL): the blob has its size and as many octets.
 type ClaimsBlob struct {
 	Size        uint32
 	EncodedBlob EncodedBlob
@@ -36,6 +38,10 @@ func (b EncodedBlob) Size(c interface{}) int {
 }
 
 // ClaimsSetMetadata implements https://msdn.microsoft.com/en-us/library/hh554073.aspx
+//
+// MS-ADTS §2.2.18.8 (INFO / FULL): all fields are there, and the sizes have to agree with the arrays.
+// MS-ADTS §2.2.18.8 (MUST / PARTIAL): ReservedType is ignored when reading. When writing it is what the caller sets,
+// and other values than 0 aren't refused.
 type ClaimsSetMetadata struct {
 	ClaimsSetSize             uint32
 	ClaimsSetBytes            []byte `ndr:"pointer,conformant,size_is:ClaimsSetSize"`
@@ -68,6 +74,13 @@ func WithClaimsSetSkipConsistencyChecks(value bool) ClaimsSetOption {
 
 // ClaimsSet reads the ClaimsSet type from the NDR encoded ClaimsSetBytes in the ClaimsSetMetadata, which are
 // decompressed first if necessary. The result is empty if there is an error.
+//
+// MS-ADTS §3.1.1.11.2.10 (INFO / FULL): the claims set is decompressed, compared to its size and decoded, and is empty
+// after an error.
+// MS-PAC §2.11 (INFO / FULL): the claims of the client are read, whether or not they are compressed.
+// MS-PAC §2.13 (INFO / FULL): the claims of the device are read in the same way.
+// ASVS v5.0.0-16.5.3 (L2 / FULL): a claims set that is damaged is an error, and no claims are returned with it.
+// ASVS v5.0.0-2.2.3 (L2 / FULL): the size after decompression has to be the one that the metadata has.
 func (m *ClaimsSetMetadata) ClaimsSet(opts ...ClaimsSetOption) (c ClaimsSet, err error) {
 	var o claimsSetOptions
 	for _, opt := range opts {
@@ -97,6 +110,7 @@ func (m *ClaimsSetMetadata) ClaimsSet(opts ...ClaimsSetOption) (c ClaimsSet, err
 	return c, nil
 }
 
+// MS-ADTS §2.2.18.4 (INFO / FULL): all formats are supported, and others are an error.
 func (m *ClaimsSetMetadata) decompress() ([]byte, error) {
 	var decompress func(in []byte, size int) ([]byte, error)
 
@@ -114,6 +128,8 @@ func (m *ClaimsSetMetadata) decompress() ([]byte, error) {
 	}
 
 	// The uncompressed size is taken from the PAC and sizes the output buffer, so it is bounded before decompressing.
+	// ASVS v5.0.0-5.2.3 (L2 / FULL): the size is limited to 16 MiB before anything is decompressed.
+	// ASVS v5.0.0-15.2.2 (L2 / FULL): the size is limited to 16 MiB before anything is decompressed.
 	if m.UncompressedClaimsSetSize > maxUncompressedClaimsSetSize {
 		return nil, fmt.Errorf("uncompressed size %d exceeds the maximum of %d", m.UncompressedClaimsSetSize, maxUncompressedClaimsSetSize)
 	}
@@ -122,7 +138,10 @@ func (m *ClaimsSetMetadata) decompress() ([]byte, error) {
 }
 
 // ClaimsSet implements https://msdn.microsoft.com/en-us/library/hh554122.aspx
+//
+// MS-ADTS §2.2.18.7 (INFO / FULL): all fields are there, and the counts have to agree with the arrays.
 type ClaimsSet struct {
+	// MS-ADTS §2.2.18.7 (MUST / FULL): a count of 0 is refused when reading and writing.
 	ClaimsArrayCount  uint32        `ndr:"range:1:4294967295"` // MUST be at least 1.
 	ClaimsArrays      []ClaimsArray `ndr:"pointer,conformant,size_is:ClaimsArrayCount"`
 	ReservedType      uint16
@@ -131,6 +150,10 @@ type ClaimsSet struct {
 }
 
 // ClaimsArray implements https://msdn.microsoft.com/en-us/library/hh536458.aspx
+//
+// MS-ADTS §2.2.18.6 (INFO / FULL): the source and the claims are there, and the count has to agree with the array.
+// MS-ADTS §2.2.18.3 (INFO / PARTIAL): a source other than Active Directory and certificates isn't refused. Compare it
+// to the constants.
 type ClaimsArray struct {
 	ClaimsSourceType uint16
 	ClaimsCount      uint32
@@ -138,6 +161,9 @@ type ClaimsArray struct {
 }
 
 // ClaimEntry is a NDR union that implements https://msdn.microsoft.com/en-us/library/hh536374.aspx
+//
+// MS-ADTS §2.2.18.1 (INFO / FULL): the identifier is a string that ends with NUL.
+// MS-ADTS §2.2.18.5 (INFO / FULL): the type selects the values, which have at least one and at most 10485760 elements.
 type ClaimEntry struct {
 	ID         string           `ndr:"pointer,conformant,varying,nullterminated"`
 	Type       uint16           `ndr:"unionTag"`
@@ -148,6 +174,9 @@ type ClaimEntry struct {
 }
 
 // SwitchFunc is the ClaimEntry union field selection function.
+//
+// MS-ADTS §2.2.18.2 (INFO / PARTIAL): all four types are supported. A claim of another type isn't refused, and has no
+// values.
 func (u ClaimEntry) SwitchFunc(_ interface{}) string {
 	switch u.Type {
 	case ClaimTypeIDInt64:

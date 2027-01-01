@@ -19,6 +19,7 @@ import "reflect"
 // least one octet even when its type has no fixed minimum, so a declared count
 // can never exceed the octets that remain.
 
+// ASVS v5.0.0-15.2.2 (L2 / FULL): a type can have 16 MiB unless MaxObjectBufferLength is set.
 func (dec *Decoder) maxObjectBuffer() int {
 	if dec.MaxObjectBufferLength > 0 {
 		return dec.MaxObjectBufferLength
@@ -56,6 +57,8 @@ func product(l []int) int {
 	return n
 }
 
+// ASVS v5.0.0-1.4.2 (L2 / FULL): the sum is made with 64 bits, so it can't overflow.
+// MS-RPCE §3.1.1.5.3.2.2.1 (SHOULD / FULL): an array can't have more elements than the object buffer has octets.
 func (dec *Decoder) arrayBound(offset, count uint32) (int, error) {
 	sum := uint64(offset) + uint64(count)
 	if sum > uint64(dec.objectBufferLen()) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
@@ -74,6 +77,10 @@ func (dec *Decoder) remaining() int {
 	return 0
 }
 
+// ASVS v5.0.0-1.4.1 (L2 / FULL): a count has to fit the data that is left before memory is allocated for it. Elements
+// that aren't transmitted, and conformant varying arrays of several dimensions, are limited by the size of the whole object
+// buffer instead.
+// ASVS v5.0.0-15.2.2 (L2 / FULL): a short stream can't announce an array which is much larger than itself.
 func (dec *Decoder) checkAllocatable(t reflect.Type, n int) error {
 	if n < 0 {
 		return Errorf("element count %d is negative", n)
@@ -92,6 +99,7 @@ func (dec *Decoder) checkAllocatable(t reflect.Type, n int) error {
 	return nil
 }
 
+// ASVS v5.0.0-1.4.2 (L2 / FULL): the product of the dimensions is checked for an overflow.
 func (dec *Decoder) checkDimensions(l []int, budget int) error {
 	for i, n := range l {
 		if n < 0 {

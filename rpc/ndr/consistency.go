@@ -121,6 +121,10 @@ func (dec *Decoder) checkObserved(ndrTag tags, counts *observedCounts) error {
 	return nil
 }
 
+// MS-RPCE §2.2.4.7 (SHOULD / PARTIAL): an expression is the name of an earlier field, which can be divided by a number.
+// There are no other operators or constants, and no first_is, last_is and max_is. The union switch is a Go method,
+// which can compute anything.
+// MS-RPCE §3.1.1.5.3.1 (SHOULD / FULL): the comparison is with the value of the expression.
 func evaluate(parent reflect.Value, i int, expr string) (uint64, error) {
 	name, divisor, divided := strings.Cut(expr, "/")
 
@@ -184,6 +188,15 @@ func (t *tags) maximumCount() (n uint32, ok bool, err error) {
 }
 
 // checkSize is the conformance correlation validation of MS-RPCE 3.1.1.5.3.2.1.1.
+//
+// MS-RPCE §3.1.1.5.3.1 (MUST / FULL): the values have to be equal.
+// MS-RPCE §3.1.1.5.3.2.1.1 (SHOULD / FULL): the maximum count has to be what size_is gives.
+// MS-RPCE §3.1.1.5.3.2.1.1 (MUST / FULL): the stream is an error otherwise.
+// MS-RPCE §3.1.1.5.3.2.1.2 (SHOULD / FULL): this is also the case for an array at the end of a structure.
+// MS-RPCE §3.1.1.5.3.2.1.2 (MUST / FULL): the stream is an error otherwise.
+// MS-RPCE §3.1.1.5.3.2.1.10 (SHOULD / FULL): this is also the case for a string.
+// MS-RPCE §3.1.1.5.3.2.1.10 (MUST / FULL): the stream is an error otherwise.
+// ASVS v5.0.0-2.2.3 (L2 / FULL): a count has to be the one that the field for it has.
 func (dec *Decoder) checkSize(ndrTag tags, maxCount uint32) error {
 	dec.observe(ndrTag).maximum = &maxCount
 
@@ -196,6 +209,13 @@ func (dec *Decoder) checkSize(ndrTag tags, maxCount uint32) error {
 
 // checkVariance is the varying correlation validation of MS-RPCE 3.1.1.5.3.2.1.8, and the offset validation of
 // 3.1.1.5.3.2.1.7 as no first_is attribute is supported.
+//
+// MS-RPCE §3.1.1.5.3.2.1.7 (SHOULD / FULL): an offset that isn't zero is refused.
+// MS-RPCE §3.1.1.5.3.2.1.7 (MUST / FULL): the stream is an error then.
+// MS-RPCE §3.1.1.5.3.2.1.8 (SHOULD / FULL): the actual count has to be what length_is gives.
+// MS-RPCE §3.1.1.5.3.2.1.8 (MUST / FULL): the stream is an error otherwise.
+// MS-RPCE §3.1.1.5.3.2.1.9 (SHOULD / FULL): this is also the case for an array at the end of a structure.
+// MS-RPCE §3.1.1.5.3.2.1.9 (MUST / FULL): the stream is an error otherwise.
 func (dec *Decoder) checkVariance(ndrTag tags, offset, actualCount uint32) error {
 	if dec.SkipConsistencyChecks {
 		return nil
@@ -215,6 +235,8 @@ func (dec *Decoder) checkVariance(ndrTag tags, offset, actualCount uint32) error
 }
 
 // checkNull rejects a NULL pointer to an array whose size is not zero, MS-RPCE 3.1.1.5.3.3.1.2.
+//
+// MS-RPCE §3.1.1.5.3.3.1.2 (SHOULD / FULL): a NULL pointer is refused if size_is isn't zero.
 func (dec *Decoder) checkNull(ndrTag tags) error {
 	dec.observe(ndrTag).null = true
 
@@ -226,6 +248,12 @@ func (dec *Decoder) checkNull(ndrTag tags) error {
 }
 
 // checkRange checks the range attribute of an integer, MS-RPCE 3.1.1.5.3.2.2.4.
+//
+// MS-RPCE §3.1.1.5.3.2.2.4 (SHOULD / PARTIAL): an integer outside of its range is refused. There is no range for the
+// number of elements in the chunk of a pipe.
+// MS-RPCE §3.1.1.5.3.3.1.3 (SHOULD / PARTIAL): a range on the field that size_is names limits the maximum count. There
+// is none for a string without such a field.
+// ASVS v5.0.0-2.2.1 (L1 / FULL): a field with a range only has values within it.
 func checkRange(v reflect.Value, tag reflect.StructTag) error {
 	if !strings.Contains(string(tag), TagRange+":") {
 		return nil
@@ -264,6 +292,11 @@ func checkRange(v reflect.Value, tag reflect.StructTag) error {
 
 // checkCounts checks that the fields which dictate the counts of an array or string of n elements agree with it, as the
 // encoding would otherwise be one that a peer has to reject.
+//
+// MS-RPCE §3.1.1.5.3.2.2.3 (MUST / FULL): counts that don't match the elements aren't written, so the stream has all
+// the data that it announces.
+// MS-DTYP §2.3.10 (MUST / PARTIAL): a MaximumLength below the Length is refused, but both are rounded down to code units
+// first. A Length of 3 with a MaximumLength of 2 is accepted.
 func checkCounts(ndrTag tags, n int, varying bool) error {
 	if size, ok := ndrTag.count(sizeValue); ok {
 		if size < uint64(n) || !varying && size != uint64(n) { //nolint:gosec // The value is known to be in range or is truncated on purpose.

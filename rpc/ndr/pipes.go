@@ -9,7 +9,7 @@ import (
 	"reflect"
 )
 
-// C706 14.3.12 restricts where a pipe may appear: "A pipe cannot be an element
+// C706 14.3.9 restricts where a pipe may appear: "A pipe cannot be an element
 // of another pipe, an element of an array, a member of a structure or variant
 // structure, or a member of a union."
 //
@@ -26,6 +26,7 @@ type pipeContext struct {
 	element bool // reached through an array, slice or pipe element type.
 }
 
+// C706 §14.3.9 (INFO / PARTIAL): a pipe is accepted as a member of a structure, which NDR forbids.
 func checkPipeUsage(t reflect.Type, tag reflect.StructTag) error {
 	return checkPipes(t, tag, false, map[pipeContext]bool{})
 }

@@ -1,0 +1,15 @@
+section,qualifier,summary,status,reason
+2.2.18.1,INFO,The identifier of a claim is a string.,,
+2.2.18.2,INFO,"A claim has integers, unsigned integers, strings or Booleans.",,
+2.2.18.3,INFO,Claims are from Active Directory or a certificate.,,
+2.2.18.4,INFO,"A claims set is not compressed, or with LZNT1, XPRESS or XPRESS with Huffman.",,
+2.2.18.5,INFO,"A claim has its identifier, its type and the values.",,
+2.2.18.6,INFO,An array of claims has their source and number.,,
+2.2.18.7,MUST,A claims set has at least one array.,,
+2.2.18.7,INFO,A claims set has arrays of claims from different sources.,,
+2.2.18.8,MUST,"The reserved type is 0, and is ignored on receipt.",,
+2.2.18.8,INFO,"The metadata has the encoded claims set, its size and its compression.",,
+2.2.18.9,INFO,The blob has the encoded metadata and its size.,,
+3.1.1.11.2.5,INFO,"A claims set is encoded and put in its metadata, which is encoded again.",NONE,"There is no function for it. The caller can use ndr.Marshal for both, without compression."
+3.1.1.11.2.6,INFO,A claims set of 256 octets or more is compressed with XPRESS and Huffman.,NONE,There is no compression. A larger claims set can only be sent with CompressionFormatNone.
+3.1.1.11.2.10,INFO,"A claims set is decompressed and decoded, and is empty after an error.",,

@@ -54,6 +54,8 @@ func (e SyntaxError) Error() string { return "asn1: syntax error: " + e.Msg }
 
 // BOOLEAN.
 
+// X.690 §8.2 (MUST / FULL): only a single octet is accepted.
+// X.690 §11.1 (MUST / FULL): only 0 and 255 are accepted.
 func parseBool(bytes []byte) (ret bool, err error) {
 	if len(bytes) != 1 {
 		err = SyntaxError{"invalid boolean"}
@@ -77,6 +79,8 @@ func parseBool(bytes []byte) (ret bool, err error) {
 
 // INTEGER.
 
+// X.690 §8.3 (MUST / FULL): an integer needs at least one octet, and as few as possible unless
+// WithUnmarshalAllowBERIntegers is used.
 func checkInteger(bytes []byte, allowBER bool) error {
 	if len(bytes) == 0 {
 		return StructuralError{"empty integer"}
@@ -132,6 +136,8 @@ func parseInt64(bytes []byte, allowBER bool) (ret int64, err error) {
 	return
 }
 
+// RFC4120 §5.2.4 (SHOULD / FULL): a value outside of the 32 bits of an Int32 is refused.
+// ASVS v5.0.0-1.4.2 (L2 / FULL): a value that doesn't fit is refused and not truncated.
 func parseInt32(bytes []byte, ber bool) (int32, error) {
 	ret64, err := parseInt64(bytes, ber)
 	if err != nil {
@@ -213,6 +219,10 @@ func (b BitString) RightAlign() []byte {
 	return a
 }
 
+// X.690 §8.6 (MUST / FULL): there are at most 7 unused bits, and none without an octet that has them.
+// X.690 §11.2.1 (MUST / FULL): an unused bit that is set is refused.
+// X.690 §11.2.2 (MUST / PARTIAL): zeros at the end are accepted, as nothing tells whether the bits have names.
+// RFC4120 §5.2.8 (MAY / FULL): fewer than 32 bits are accepted, and BitString.At gives zero for those that are missing.
 func parseBitString(bytes []byte) (ret BitString, err error) {
 	if len(bytes) == 0 {
 		err = SyntaxError{"zero length BIT STRING"}
@@ -263,6 +273,7 @@ func (oi ObjectIdentifier) String() string {
 	return s.String()
 }
 
+// X.690 §8.19 (MUST / FULL): the first two components are taken apart, and each has to be in as few octets as possible.
 func parseObjectIdentifier(bytes []byte) (s ObjectIdentifier, err error) {
 	if len(bytes) == 0 {
 		err = SyntaxError{"zero length OBJECT IDENTIFIER"}
@@ -320,6 +331,7 @@ func parseBase128Int(bytes []byte, initOffset int) (ret, offset int, err error) 
 	return parseBase128(bytes, initOffset, math.MaxInt32)
 }
 
+// ASVS v5.0.0-1.4.2 (L2 / FULL): the limit is checked before each shift, so the value can't overflow.
 func parseBase128(bytes []byte, initOffset int, limit int64) (ret, offset int, err error) {
 	offset = initOffset
 
@@ -355,6 +367,10 @@ func parseBase128(bytes []byte, initOffset int, limit int64) (ret, offset int, e
 
 // UTCTime.
 
+// X.690 §8.25 (MUST / FULL): two digits are a year from 1950 to 2049.
+// X.690 §11.8.1 (MUST / PARTIAL): an offset to UTC is accepted in place of Z.
+// X.690 §11.8.2 (MUST / PARTIAL): a time without seconds is accepted.
+// X.690 §11.8.3 (MUST / FULL): an hour of 24 is refused.
 func parseUTCTime(bytes []byte) (ret time.Time, err error) {
 	s := string(bytes)
 
@@ -383,6 +399,14 @@ func parseUTCTime(bytes []byte) (ret time.Time, err error) {
 	return
 }
 
+// X.690 §8.25 (MUST / FULL): the date and time have to exist.
+// X.690 §11.7.1 (MUST / PARTIAL): an offset to UTC is accepted in place of Z.
+// X.690 §11.7.2 (MUST / FULL): a time without seconds is refused.
+// X.690 §11.7.3 (MUST / FULL): a fraction with zeros at its end is refused.
+// X.690 §11.7.4 (MUST / FULL): a comma is refused.
+// X.690 §11.7.5 (MUST / FULL): an hour of 24 is refused.
+// RFC4120 §5.2.3 (INFO / PARTIAL): a fraction of a second and an offset to UTC are accepted, which a KerberosTime
+// doesn't have.
 func parseGeneralizedTime(bytes []byte) (ret time.Time, err error) {
 	const formatStr = "20060102150405.999999999Z0700"
 
@@ -401,6 +425,7 @@ func parseGeneralizedTime(bytes []byte) (ret time.Time, err error) {
 
 // NumericString.
 
+// X.690 §8.23 (MUST / FULL): only digits and spaces are accepted.
 func parseNumericString(bytes []byte) (ret string, err error) {
 	for _, b := range bytes {
 		if !isNumeric(b) {
@@ -418,6 +443,7 @@ func isNumeric(b byte) bool {
 
 // PrintableString.
 
+// X.690 §8.23 (MUST / PARTIAL): an asterisk and an ampersand are accepted, as some certificates have them.
 func parsePrintableString(bytes []byte) (ret string, err error) {
 	for _, b := range bytes {
 		if !isPrintable(b, allowAsterisk, allowAmpersand) {
@@ -466,6 +492,7 @@ func isPrintable(b byte, asterisk asteriskFlag, ampersand ampersandFlag) bool { 
 
 // IA5String.
 
+// X.690 §8.23 (MUST / FULL): only characters of ASCII are accepted.
 func parseIA5String(bytes []byte) (ret string, err error) {
 	for _, b := range bytes {
 		if b >= utf8.RuneSelf {
@@ -481,12 +508,16 @@ func parseIA5String(bytes []byte) (ret string, err error) {
 
 // GeneralString.
 
+// RFC4120 §5.2.1 (MAY / FULL): octets outside of ASCII are accepted as they are.
+// X.690 §11.4 (MUST / PARTIAL): escape sequences are neither checked nor interpreted.
 func parseGeneralString(bytes []byte) (ret string, err error) { //nolint:unparam // The signature is that of the other parsers.
 	return string(bytes), nil
 }
 
 // T61String.
 
+// X.690 §8.23 (MUST / PARTIAL): the string is read as Latin-1, which isn't quite T.61, and escape sequences aren't
+// interpreted.
 func parseT61String(bytes []byte) (ret string, err error) { //nolint:unparam // The signature is that of the other parsers.
 	// T.61 is a defunct ITU 8-bit character encoding which preceded Unicode.
 	// T.61 uses a code page layout that _almost_ exactly maps to the code
@@ -508,6 +539,7 @@ func parseT61String(bytes []byte) (ret string, err error) { //nolint:unparam // 
 
 // UTF8String.
 
+// X.690 §8.23 (MUST / FULL): a string that isn't UTF-8 is refused.
 func parseUTF8String(bytes []byte) (ret string, err error) {
 	if !utf8.Valid(bytes) {
 		return "", errors.New("asn1: invalid UTF-8 string")
@@ -518,6 +550,8 @@ func parseUTF8String(bytes []byte) (ret string, err error) {
 
 // BMPString.
 
+// X.690 §8.23 (MUST / FULL): each character has two octets, and those of UTF-16 beyond the BMP are refused. A NUL at
+// the end is removed.
 func parseBMPString(bmpString []byte) (string, error) {
 	// BMPString uses the defunct UCS-2 16-bit character encoding, which
 	// covers the Basic Multilingual Plane (BMP). UTF-16 was an extension of
@@ -569,6 +603,7 @@ type RawContent []byte
 
 // Tagging.
 
+// RFC4120 §5.1.5 (SHOULD / FULL): a tag number above 30 is read, up to 2147483647, and a larger one is an error.
 func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset int, err error) {
 	offset = initOffset
 	// parseTagAndLength should not be called without at least a single
@@ -586,6 +621,7 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 
 	// If the bottom five bits are set, then the tag number is actually base 128
 	// encoded afterwards.
+	// X.690 §8.1.2 (MUST / FULL): a tag number has to be in as few octets as possible.
 	if ret.tag == 0x1f {
 		ret.tag, offset, err = parseBase128Int(bytes, offset)
 		if err != nil {
@@ -606,12 +642,16 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 	b = bytes[offset]
 	offset++
 
+	// X.690 §8.1.3 (MUST / FULL): both the short and the long form are read.
 	if b&0x80 == 0 {
 		// The length is encoded in the bottom 7 bits.
 		ret.length = int(b & 0x7f)
 	} else {
 		// Bottom 7 bits give the number of length bytes to follow.
 		numBytes := int(b & 0x7f)
+		// X.690 §10.1 (MUST / FULL): an indefinite length is refused.
+		// RFC4120 §5.1.1 (MAY / NONE): the indefinite lengths of BER are refused, and there is no option for them. Of
+		// BER only integers can be allowed.
 		if numBytes == 0 {
 			err = SyntaxError{"indefinite length found (not DER)"}
 			return
@@ -631,6 +671,7 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 			if ret.length >= 1<<23 {
 				// We can't shift ret.length up without
 				// overflowing.
+				// ASVS v5.0.0-1.4.2 (L2 / FULL): the length is checked before each shift, so it can't overflow.
 				err = StructuralError{"length too large"}
 				return
 			}
@@ -645,6 +686,7 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 			}
 		}
 		// Short lengths must be encoded in short form.
+		// X.690 §10.1 (MUST / FULL): a length in more octets than necessary is refused.
 		if ret.length < 0x80 {
 			err = StructuralError{"non-minimal length"}
 			return
@@ -654,6 +696,11 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 	return
 }
 
+// X.690 §8.10 (MUST / FULL): the elements are read in their order, and all have to fit the Go type of the elements. One
+// slice can have several types of string, or both types of time.
+// X.690 §8.12 (MUST / FULL): the elements of a set-of are read in the same way.
+// X.690 §11.6 (MUST / PARTIAL): the order of the elements of a set-of isn't checked.
+// RFC4120 §5.1.3 (SHOULD / FULL): a sequence without elements is accepted, like one that is left out.
 func parseSequenceOf(bytes []byte, sliceType reflect.Type, elemType reflect.Type, opts *unmarshalOpts, depth int) (ret reflect.Value, err error) {
 	matchAny, expectedTag, compoundType, ok := getUniversalType(elemType)
 	if !ok {
@@ -700,6 +747,8 @@ func parseSequenceOf(bytes []byte, sliceType reflect.Type, elemType reflect.Type
 
 	elemSize := uint64(elemType.Size())
 
+	// ASVS v5.0.0-15.2.2 (L2 / FULL): the elements are counted in the data first, and memory is allocated as they are
+	// read.
 	safeCap := saferio.SliceCapWithSize(elemSize, uint64(numElements))
 	if safeCap < 0 {
 		err = SyntaxError{fmt.Sprintf("%s slice too big: %d elements of %d bytes", elemType.Kind(), numElements, elemSize)}
@@ -722,6 +771,7 @@ func parseSequenceOf(bytes []byte, sliceType reflect.Type, elemType reflect.Type
 	return
 }
 
+// ASVS v5.0.0-1.4.1 (L2 / FULL): each length is checked against the data before it is used, and also for an overflow.
 func invalidLength(offset, length, sliceLength int) bool {
 	return offset+length < offset || offset+length > sliceLength
 }
@@ -729,6 +779,7 @@ func invalidLength(offset, length, sliceLength int) bool {
 func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParameters, opts *unmarshalOpts, depth int) (offset int, err error) { //nolint:gocyclo // One switch over the kinds of value.
 	depth++
 
+	// ASVS v5.0.0-15.2.2 (L2 / FULL): deeply nested data is an error and doesn't exhaust the stack.
 	if depth > maxDecodeDepth || runtime.GOARCH == "wasm" && depth > maxDecodeDepthWasm {
 		return initOffset, StructuralError{"nesting depth exceeded"}
 	}
@@ -796,6 +847,11 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 				result, err = parseBMPString(innerBytes)
 			default:
 				// If we don't know how to handle the type, we just leave Value as nil.
+				// X.690 §8.15 (MUST / PARTIAL): a value of type any stays as it was, without an error, if its type isn't
+				// known or is constructed, and also for a GeneralString unless WithUnmarshalAllowTypeGeneralString is used.
+				// A RawValue keeps every value.
+				// ASVS v5.0.0-16.5.3 (L2 / PARTIAL): a type that isn't known gives no error, so set such a value to nil
+				// before and compare it to nil after.
 			}
 		}
 
@@ -822,6 +878,8 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 	// no explicit tag to check.
 	explicitEnd := -1
 
+	// X.690 §8.14 (MUST / PARTIAL): the class, the number and the constructed form of an explicit tag have to match. The
+	// primitive form is accepted too if the tag is empty, which is for a Flag.
 	if params.explicit {
 		expectedClass := ClassContextSpecific
 
@@ -876,6 +934,8 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		}
 	}
 
+	// RFC4120 §5.2.4 (SHOULD / PARTIAL): there are no unsigned types, so a UInt32 needs an int64, for which the range
+	// isn't checked.
 	matchAny, universalTag, compoundType, ok1 := getUniversalType(fieldType)
 	if !ok1 {
 		err = StructuralError{fmt.Sprintf("unknown Go type: %v", fieldType)}
@@ -939,6 +999,10 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 	}
 
 	// We have unwrapped any explicit tagging at this point.
+	// RFC4120 §5.1.4 (SHOULD / PARTIAL): a tag that isn't expected is an error, except after the last field of a structure,
+	// where anything is ignored.
+	// X.690 §10.2 (MUST / FULL): a string in the constructed form is refused.
+	// ASVS v5.0.0-15.3.5 (L2 / FULL): the class, the tag and the form have to be the ones of the Go type.
 	if !matchAnyClassAndTag && (t.class != expectedClass || t.tag != expectedTag) ||
 		(!matchAny && t.isCompound != compoundType) {
 		// Tags don't match. Again, it could be an optional element.
@@ -987,6 +1051,7 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 	// We deal with the structures defined in this package first.
 	switch v := v.Addr().Interface().(type) {
 	case *RawValue:
+		// X.690 §8.8 (MUST / PARTIAL): a NULL is only read to a RawValue, and contents in it aren't refused.
 		*v = RawValue{t.class, t.tag, t.isCompound, innerBytes, bytes[initOffset:offset]}
 		return
 	case *ObjectIdentifier:
@@ -1005,6 +1070,7 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 
 		return
 	case *Enumerated:
+		// X.690 §8.4 (MUST / FULL): an enumerated value is read like an integer of 32 bits.
 		parsedInt, err1 := parseInt32(innerBytes, opts.allowBERIntegers)
 		if err1 == nil {
 			*v = Enumerated(parsedInt)
@@ -1072,6 +1138,10 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 			val.Field(0).Set(reflect.ValueOf(RawContent(bytes)))
 		}
 
+		// X.690 §8.9 (MUST / FULL): the fields are read in their order.
+		// X.690 §8.11 (MUST / PARTIAL): the fields of a set have to be in the order of the structure, although BER
+		// allows any.
+		// X.690 §10.3 (MUST / PARTIAL): the order of the tags in a set isn't checked.
 		innerOffset := 0
 
 		for i := 0; i < structType.NumField(); i++ {
@@ -1092,6 +1162,7 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 	case reflect.Slice:
 		sliceType := fieldType
 		if sliceType.Elem().Kind() == reflect.Uint8 {
+			// X.690 §8.7 (MUST / FULL): the octets are copied as they are.
 			val.Set(reflect.MakeSlice(sliceType, len(innerBytes), len(innerBytes)))
 			reflect.Copy(val, reflect.ValueOf(innerBytes))
 
@@ -1150,6 +1221,9 @@ func canHaveDefaultValue(k reflect.Kind) bool {
 	return false
 }
 
+// RFC4120 §5.1.2 (SHOULD / PARTIAL): an optional integer that is left out gets the value of the tag default. Without one
+// it is left as it was, which is only zero if the destination was.
+// X.690 §11.5 (MUST / PARTIAL): a value equal to its default is accepted when it is there.
 func setDefaultValue(v reflect.Value, params fieldParameters) (ok bool) {
 	if !params.optional {
 		return
@@ -1266,6 +1340,9 @@ func (e *invalidUnmarshalError) Error() string {
 
 // UnmarshalWithParams allows field parameters to be specified for the
 // top-level element. The form of the params is the same as the field tags.
+//
+// ASVS v5.0.0-1.1.1 (L2 / FULL): the data is decoded once. What a RawValue holds is only decoded if the caller does it.
+// ASVS v5.0.0-1.5.2 (L2 / FULL): only the types that the caller gives are decoded, and the data can't name others.
 func UnmarshalWithParams(b []byte, val any, params string, opts ...UnmarshalOpt) (rest []byte, err error) {
 	o := &unmarshalOpts{}
 

@@ -47,6 +47,10 @@ func AddToHTTPRequestContext(id Identity, r *http.Request) *http.Request {
 }
 
 // FromHTTPRequestContext returns the identity in the context of the request, or nil if there is none.
+//
+// ASVS v5.0.0-8.3.1 (L1 / PARTIAL): the identity is only from the context, which a client can't write to. No header or
+// parameter of the request is read. The application has to enforce what the identity can do.
+// ASVS v5.0.0-15.3.5 (L2 / FULL): a value of another type is taken for no identity.
 func FromHTTPRequestContext(r *http.Request) Identity {
 	ctx := r.Context()
 	if id, ok := ctx.Value(CTXKey).(Identity); ok {

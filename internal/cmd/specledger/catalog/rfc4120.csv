@@ -1,0 +1,21 @@
+section,qualifier,summary,status,reason
+5.1,INFO,Notes on quirks of the ASN.1 encodings of older implementations.,N/A,It is an introduction to the sections below it.
+5.1.1,MAY,The indefinite lengths of BER may be accepted for older implementations.,,
+5.1.1,INFO,Messages are encoded with the Distinguished Encoding Rules.,,
+5.1.2,SHOULD,An optional integer that is left out is treated as zero.,,
+5.1.3,SHOULD,"Optional sequences without elements are not sent, and are accepted like ones that are left out.",,
+5.1.3,MAY,Optional sequences are marked OPTIONAL in the ASN.1.,N/A,The keyword is only the ASN.1 word OPTIONAL. The other rows have the format.
+5.1.4,SHOULD,A message with an unknown tag is handled gracefully with an error.,,
+5.1.5,SHOULD,"Tag numbers above 30, which take more than one octet, are handled gracefully with an error.",,
+5.2.1,INFO,A KerberosString is a GeneralString that only has characters of IA5String.,,
+5.2.1,SHOULD,Names of principals and realms have no control characters.,N/A,Names are made and checked in the module go-krb5/krb5. The encoding keeps control characters.
+5.2.1,MAY,Strings with characters outside of IA5String may be accepted and sent.,,
+5.2.3,INFO,"Times are in UTC, with Z and without fractions of a second.",,
+5.2.4,SHOULD,"Integers are limited to the range of their types, which have 32 bits.",,
+5.2.4,INFO,The version is always 5 and the message type is that of the application tag.,N/A,It is in the module go-krb5/krb5.
+5.2.8,MUST,Named bits would have to be encoded without zeros at the end under DER.,N/A,It explains why flags are not defined as named bits. What applies to them is in the other rows.
+5.2.8,MAY,"Fewer than 32 bits may be accepted, with the missing ones as zero.",,
+5.2.8,INFO,"Flags have at least 32 bits, and zeros at the end are sent.",,
+7.2.3.2,MUST,"There are records for UDP and TCP, and for realms in the style of a domain.",N/A,It is for those who operate the DNS of a realm.
+7.2.3.2,SHOULD,The port in the records is 88 unless the KDC uses another.,N/A,It is for those who operate the DNS of a realm.
+7.2.3.2,INFO,"The SRV records of the KDCs are named after the service ""kerberos"", the transport and the realm.",,
