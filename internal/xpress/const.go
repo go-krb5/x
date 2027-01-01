@@ -19,3 +19,9 @@ const (
 
 	minMatchLength = 3
 )
+
+const (
+	lznt1ChunkSize = 4096
+
+	lznt1Signature = 3
+)

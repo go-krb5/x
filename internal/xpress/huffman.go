@@ -125,6 +125,10 @@ func (d *decoder) decodeMatch(symbol uint) error {
 		return err
 	}
 
+	return d.copyMatch(offset, length)
+}
+
+func (d *decoder) copyMatch(offset int, length uint64) error {
 	if offset > d.outPos {
 		return fmt.Errorf("%w: match offset %d before start of output (position %d)", ErrCorrupt, offset, d.outPos)
 	}

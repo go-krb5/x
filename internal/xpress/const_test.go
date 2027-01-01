@@ -31,3 +31,13 @@ const (
 )
 
 const fixedCodeLength = 9
+
+const (
+	lz77Alphabet = "3f0000006162636465666768696a6b6c6d6e6f707172737475767778797a"
+	lz77Repeated = "ffffff1f61626317000fff2601"
+
+	lznt1Example = "38b08846232000204720410010a24701a045204400084501507900c0452005241388" +
+		"05b4024a44ef0358028c0916014845" + "00be009e000401189000"
+	lznt1Text = "F# F# G A A G F# E D D E F# F# E E F# F# G A A G F# E D D E F# E D D E E F# D E F# G F# D E F# G F# E D " +
+		"E A F# F# G A A G F# E D D E F# E D D\x00"
+)

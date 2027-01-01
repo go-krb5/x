@@ -6,7 +6,6 @@ package mstypes
 
 import (
 	"bytes"
-	"encoding/hex"
 	"errors"
 	"fmt"
 
@@ -47,47 +46,79 @@ type ClaimsSetMetadata struct {
 	ReservedField             []byte `ndr:"pointer,conformant,size_is:ReservedFieldSize"`
 }
 
-// ClaimsSet reads the ClaimsSet type from the NDR encoded ClaimsSetBytes in the ClaimsSetMetadata.
-func (m *ClaimsSetMetadata) ClaimsSet() (c ClaimsSet, err error) {
+// ClaimsSetOption changes how a ClaimsSet is read.
+type ClaimsSetOption func(o *claimsSetOptions)
+
+type claimsSetOptions struct {
+	skipConsistencyChecks bool
+}
+
+// WithClaimsSetSkipConsistencyChecks accepts a claims set that contradicts itself or its metadata. By default it is an
+// error when the size of the claims set is not UncompressedClaimsSetSize, as in MS-ADTS 3.1.1.11.2.10, when an array has
+// no elements although MS-ADTS 2.2.18.5 and 2.2.18.7 require one, or when a count differs from its array, as in MS-RPCE
+// 3.1.1.5.3.
+//
+// Warning: with this the counts of the result are not reliable, so use the length of the slices. See
+// [ndr.Decoder.SkipConsistencyChecks]. A compressed claims set still needs the right size.
+func WithClaimsSetSkipConsistencyChecks(value bool) ClaimsSetOption {
+	return func(o *claimsSetOptions) {
+		o.skipConsistencyChecks = value
+	}
+}
+
+// ClaimsSet reads the ClaimsSet type from the NDR encoded ClaimsSetBytes in the ClaimsSetMetadata, which are
+// decompressed first if necessary. The result is empty if there is an error.
+func (m *ClaimsSetMetadata) ClaimsSet(opts ...ClaimsSetOption) (c ClaimsSet, err error) {
+	var o claimsSetOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	if len(m.ClaimsSetBytes) < 1 {
-		err = errors.New("no bytes available for ClaimsSet")
-		return
+		return c, errors.New("no bytes available for ClaimsSet")
 	}
-	// TODO switch statement to decompress ClaimsSetBytes.
+
+	b, err := m.decompress()
+	if err != nil {
+		return c, fmt.Errorf("error decompressing ClaimsSet: %w", err)
+	}
+
+	if uint64(len(b)) != uint64(m.UncompressedClaimsSetSize) && !o.skipConsistencyChecks {
+		return c, fmt.Errorf("ClaimsSet size %d is not the declared uncompressed size %d", len(b), m.UncompressedClaimsSetSize)
+	}
+
+	dec := ndr.NewDecoder(bytes.NewReader(b))
+	dec.SkipConsistencyChecks = o.skipConsistencyChecks
+
+	if err = dec.Decode(&c); err != nil {
+		return ClaimsSet{}, err
+	}
+
+	return c, nil
+}
+
+func (m *ClaimsSetMetadata) decompress() ([]byte, error) {
+	var decompress func(in []byte, size int) ([]byte, error)
+
 	switch m.CompressionFormat {
+	case CompressionFormatNone:
+		return m.ClaimsSetBytes, nil
 	case CompressionFormatLZNT1:
-		s := hex.EncodeToString(m.ClaimsSetBytes)
-		err = fmt.Errorf("ClaimsSet compressed, format LZNT1 not currently supported: %s", s)
-
-		return
+		decompress = xpress.DecompressLZNT1
 	case CompressionFormatXPress:
-		s := hex.EncodeToString(m.ClaimsSetBytes)
-		err = fmt.Errorf("ClaimsSet compressed, format XPress not currently supported: %s", s)
-
-		return
+		decompress = xpress.DecompressLZ77
 	case CompressionFormatXPressHuff:
-		// The uncompressed size is taken from the PAC and sizes the output buffer, so it is bounded before decompressing.
-		if m.UncompressedClaimsSetSize > maxUncompressedClaimsSetSize {
-			err = fmt.Errorf("ClaimsSet uncompressed size %d exceeds the maximum of %d", m.UncompressedClaimsSetSize, maxUncompressedClaimsSetSize)
-			return
-		}
-
-		b, e := xpress.DecompressHuffman(m.ClaimsSetBytes, int(m.UncompressedClaimsSetSize))
-		if e != nil {
-			err = fmt.Errorf("error decompressing ClaimsSet: %v", e)
-			return
-		}
-
-		dec := ndr.NewDecoder(bytes.NewReader(b))
-		err = dec.Decode(&c)
-
-		return
+		decompress = xpress.DecompressHuffman
+	default:
+		return nil, fmt.Errorf("unknown compression format %d", m.CompressionFormat)
 	}
 
-	dec := ndr.NewDecoder(bytes.NewReader(m.ClaimsSetBytes))
-	err = dec.Decode(&c)
+	// The uncompressed size is taken from the PAC and sizes the output buffer, so it is bounded before decompressing.
+	if m.UncompressedClaimsSetSize > maxUncompressedClaimsSetSize {
+		return nil, fmt.Errorf("uncompressed size %d exceeds the maximum of %d", m.UncompressedClaimsSetSize, maxUncompressedClaimsSetSize)
+	}
 
-	return
+	return decompress(m.ClaimsSetBytes, int(m.UncompressedClaimsSetSize))
 }
 
 // ClaimsSet implements https://msdn.microsoft.com/en-us/library/hh554122.aspx
