@@ -93,12 +93,12 @@ func (u *User) SetAuthTime(t time.Time) {
 
 // AuthzAttributes returns the authorization attributes that are enabled.
 func (u *User) AuthzAttributes() []string {
-	s := make([]string, len(u.groupMembership))
+	s := make([]string, 0, len(u.groupMembership))
 
-	i := 0
-	for a := range u.groupMembership {
-		s[i] = a
-		i++
+	for a, enabled := range u.groupMembership {
+		if enabled {
+			s = append(s, a)
+		}
 	}
 
 	return s

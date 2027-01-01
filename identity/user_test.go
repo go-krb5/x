@@ -35,6 +35,39 @@ func TestZeroUserMutators(t *testing.T) {
 	assert.Equal(t, "v", u.Attributes()["k"])
 }
 
+func TestUserAuthzAttributes(t *testing.T) {
+	testCases := []struct {
+		name     string
+		have     func(u *User)
+		expected []string
+	}{
+		{"ShouldHandleNone", func(u *User) {}, []string{}},
+		{"ShouldReturnEnabled", func(u *User) { u.AddAuthzAttribute("a"); u.AddAuthzAttribute("b") }, []string{"a", "b"}},
+		{"ShouldLeaveOutDisabled", func(u *User) {
+			u.AddAuthzAttribute("a")
+			u.AddAuthzAttribute("b")
+			u.DisableAuthzAttribute("b")
+		}, []string{"a"}},
+		{"ShouldReturnEnabledAgain", func(u *User) {
+			u.AddAuthzAttribute("a")
+			u.DisableAuthzAttribute("a")
+			u.EnableAuthzAttribute("a")
+		}, []string{"a"}},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			u := NewUser("alice")
+			tc.have(&u)
+
+			actual := u.AuthzAttributes()
+
+			assert.NotNil(t, actual)
+			assert.ElementsMatch(t, tc.expected, actual)
+		})
+	}
+}
+
 func TestUserMarshalRoundTrip(t *testing.T) {
 	u := NewUser("alice")
 	u.SetDomain("EXAMPLE.COM")
