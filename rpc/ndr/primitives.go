@@ -244,3 +244,14 @@ func (dec *Decoder) ensureAlignment(n int) {
 		_ = dec.discard(n - s)
 	}
 }
+
+// isPrimitive returns whether a type is an NDR primitive type, C706 14.2.
+func isPrimitive(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Bool, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Float32, reflect.Float64:
+		return true
+	}
+
+	return false
+}

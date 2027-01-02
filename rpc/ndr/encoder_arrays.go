@@ -21,7 +21,7 @@ func (enc *Encoder) precedingMax() (uint32, error) {
 	return m, nil
 }
 
-func conformantSlots(s interface{}, tag reflect.StructTag) int {
+func conformantSlots(s interface{}, tag reflect.StructTag, commonStringLength bool) int {
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
 		return 0
@@ -32,7 +32,7 @@ func conformantSlots(s interface{}, tag reflect.StructTag) int {
 	case reflect.Struct:
 		var n int
 		for i := 0; i < v.NumField(); i++ {
-			n += conformantSlots(v.Field(i), v.Type().Field(i).Tag)
+			n += conformantSlots(v.Field(i), v.Type().Field(i).Tag, commonStringLength)
 		}
 
 		return n
@@ -48,7 +48,7 @@ func conformantSlots(s interface{}, tag reflect.StructTag) int {
 		}
 
 		d, t := sliceDimensions(v.Type())
-		if t.Kind() == reflect.String {
+		if t.Kind() == reflect.String && commonStringLength {
 			// String arrays add a common max for the strings within the array.
 			d++
 		}
@@ -62,7 +62,7 @@ func conformantSlots(s interface{}, tag reflect.StructTag) int {
 func checkConformantPlacement(v reflect.Value) error {
 	t := v.Type()
 	for i := 0; i < t.NumField(); i++ {
-		if conformantSlots(v.Field(i), t.Field(i).Tag) == 0 {
+		if conformantSlots(v.Field(i), t.Field(i).Tag, false) == 0 {
 			continue
 		}
 
