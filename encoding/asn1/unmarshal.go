@@ -277,7 +277,7 @@ func parseObjectIdentifier(bytes []byte) (s ObjectIdentifier, err error) {
 	// According to this packing, value1 can take the values 0, 1 and 2 only.
 	// When value1 = 0 or value1 = 1, then value2 is <= 39. When value1 = 2,
 	// then there are no restrictions on value2.
-	v, offset, err := parseBase128Int(bytes, 0)
+	v, offset, err := parseBase128(bytes, 0, math.MaxInt)
 	if err != nil {
 		return
 	}
@@ -292,7 +292,7 @@ func parseObjectIdentifier(bytes []byte) (s ObjectIdentifier, err error) {
 
 	i := 2
 	for ; offset < len(bytes); i++ {
-		v, offset, err = parseBase128Int(bytes, offset)
+		v, offset, err = parseBase128(bytes, offset, math.MaxInt)
 		if err != nil {
 			return
 		}
@@ -316,19 +316,16 @@ type Enumerated int
 type Flag bool
 
 func parseBase128Int(bytes []byte, initOffset int) (ret, offset int, err error) {
+	// The value has to fit in an int on all platforms.
+	return parseBase128(bytes, initOffset, math.MaxInt32)
+}
+
+func parseBase128(bytes []byte, initOffset int, limit int64) (ret, offset int, err error) {
 	offset = initOffset
 
 	var ret64 int64
 
 	for shifted := 0; offset < len(bytes); shifted++ {
-		// 5 * 7 bits per byte == 35 bits of data
-		// Thus the representation is either non-minimal or too large for an int32.
-		if shifted == 5 {
-			err = StructuralError{"base 128 integer too large"}
-			return
-		}
-
-		ret64 <<= 7
 		b := bytes[offset]
 		// integers should be minimally encoded, so the leading octet should
 		// never be 0x80.
@@ -337,16 +334,16 @@ func parseBase128Int(bytes []byte, initOffset int) (ret, offset int, err error) 
 			return
 		}
 
-		ret64 |= int64(b & 0x7f)
+		if ret64 > (limit-int64(b&0x7f))>>7 {
+			err = StructuralError{"base 128 integer too large"}
+			return
+		}
+
+		ret64 = ret64<<7 | int64(b&0x7f)
 		offset++
 
 		if b&0x80 == 0 {
 			ret = int(ret64)
-			// Ensure that the returned value fits in an int on all platforms.
-			if ret64 > math.MaxInt32 {
-				err = StructuralError{"base 128 integer too large"}
-			}
-
 			return
 		}
 	}
@@ -827,8 +824,12 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 
 	if params.explicit {
 		expectedClass := ClassContextSpecific
-		if params.application {
+
+		switch {
+		case params.application:
 			expectedClass = ClassApplication
+		case params.private:
+			expectedClass = ClassPrivate
 		}
 
 		if offset == len(bytes) {

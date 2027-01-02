@@ -1,0 +1,259 @@
+{
+ "generator": "test/interop",
+ "peer": "OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)",
+ "cases": [
+  {
+   "name": "Integer0",
+   "type": "integer",
+   "value": "0",
+   "der": "020100"
+  },
+  {
+   "name": "Integer1",
+   "type": "integer",
+   "value": "1",
+   "der": "020101"
+  },
+  {
+   "name": "Integer127",
+   "type": "integer",
+   "value": "127",
+   "der": "02017f"
+  },
+  {
+   "name": "Integer128",
+   "type": "integer",
+   "value": "128",
+   "der": "02020080"
+  },
+  {
+   "name": "Integer255",
+   "type": "integer",
+   "value": "255",
+   "der": "020200ff"
+  },
+  {
+   "name": "Integer256",
+   "type": "integer",
+   "value": "256",
+   "der": "02020100"
+  },
+  {
+   "name": "Integer32767",
+   "type": "integer",
+   "value": "32767",
+   "der": "02027fff"
+  },
+  {
+   "name": "Integer32768",
+   "type": "integer",
+   "value": "32768",
+   "der": "0203008000"
+  },
+  {
+   "name": "Integer2147483647",
+   "type": "integer",
+   "value": "2147483647",
+   "der": "02047fffffff"
+  },
+  {
+   "name": "Integer2147483648",
+   "type": "integer",
+   "value": "2147483648",
+   "der": "02050080000000"
+  },
+  {
+   "name": "Integer4294967295",
+   "type": "integer",
+   "value": "4294967295",
+   "der": "020500ffffffff"
+  },
+  {
+   "name": "Integer9223372036854775807",
+   "type": "integer",
+   "value": "9223372036854775807",
+   "der": "02087fffffffffffffff"
+  },
+  {
+   "name": "IntegerMinus1",
+   "type": "integer",
+   "value": "-1",
+   "der": "0201ff"
+  },
+  {
+   "name": "IntegerMinus127",
+   "type": "integer",
+   "value": "-127",
+   "der": "020181"
+  },
+  {
+   "name": "IntegerMinus128",
+   "type": "integer",
+   "value": "-128",
+   "der": "020180"
+  },
+  {
+   "name": "IntegerMinus129",
+   "type": "integer",
+   "value": "-129",
+   "der": "0202ff7f"
+  },
+  {
+   "name": "IntegerMinus32768",
+   "type": "integer",
+   "value": "-32768",
+   "der": "02028000"
+  },
+  {
+   "name": "IntegerMinus32769",
+   "type": "integer",
+   "value": "-32769",
+   "der": "0203ff7fff"
+  },
+  {
+   "name": "IntegerMinus2147483648",
+   "type": "integer",
+   "value": "-2147483648",
+   "der": "020480000000"
+  },
+  {
+   "name": "IntegerMinus9223372036854775808",
+   "type": "integer",
+   "value": "-9223372036854775808",
+   "der": "02088000000000000000"
+  },
+  {
+   "name": "GeneralString",
+   "type": "generalstring",
+   "value": "krbtgt",
+   "der": "1b066b7262746774"
+  },
+  {
+   "name": "GeneralStringLength0",
+   "type": "generalstring",
+   "value": "",
+   "der": "1b00"
+  },
+  {
+   "name": "GeneralStringLength127",
+   "type": "generalstring",
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "der": "1b7f61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+  },
+  {
+   "name": "GeneralStringLength128",
+   "type": "generalstring",
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "der": "1b81806161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+  },
+  {
+   "name": "GeneralStringLength256",
+   "type": "generalstring",
+   "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "der": "1b82010061616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"
+  },
+  {
+   "name": "GeneralStringLength65536",
+   "type": "generalstring",
+   "value": "a",
+   "repeat": 65536,
+   "sha256": "5b65d01a509fd84a987a3a5775522b31bb19c75f278e2427588d30951720a43d"
+  },
+  {
+   "name": "UTF8String",
+   "type": "utf8string",
+   "value": "caf\u00e9",
+   "der": "0c05636166c3a9"
+  },
+  {
+   "name": "IA5String",
+   "type": "ia5string",
+   "value": "user@example.com",
+   "der": "161075736572406578616d706c652e636f6d"
+  },
+  {
+   "name": "GeneralizedTime1970",
+   "type": "generalizedtime",
+   "value": "19700101000000Z",
+   "der": "180f31393730303130313030303030305a"
+  },
+  {
+   "name": "GeneralizedTime2038",
+   "type": "generalizedtime",
+   "value": "20380119031408Z",
+   "der": "180f32303338303131393033313430385a"
+  },
+  {
+   "name": "GeneralizedTime9999",
+   "type": "generalizedtime",
+   "value": "99991231235959Z",
+   "der": "180f39393939313233313233353935395a"
+  },
+  {
+   "name": "OctetString",
+   "type": "octetstring",
+   "value": "00ff10",
+   "der": "040300ff10"
+  },
+  {
+   "name": "BitString",
+   "type": "bitstring",
+   "value": "fedcba98",
+   "der": "030500fedcba98"
+  },
+  {
+   "name": "BooleanTrue",
+   "type": "boolean",
+   "value": "true",
+   "der": "0101ff"
+  },
+  {
+   "name": "BooleanFalse",
+   "type": "boolean",
+   "value": "false",
+   "der": "010100"
+  },
+  {
+   "name": "Enumerated",
+   "type": "enumerated",
+   "value": "10",
+   "der": "0a010a"
+  },
+  {
+   "name": "ObjectIdentifier",
+   "type": "oid",
+   "value": "1.2.840.113554.1.2.2",
+   "der": "06092a864886f712010202"
+  },
+  {
+   "name": "ObjectIdentifierLargeArc",
+   "type": "oid",
+   "value": "2.999.4294967295",
+   "der": "060788378fffffff7f"
+  },
+  {
+   "name": "ExplicitTag",
+   "type": "explicit",
+   "value": "5",
+   "der": "a003020105"
+  },
+  {
+   "name": "ApplicationTag30",
+   "type": "explicit application 30",
+   "value": "5",
+   "der": "7e03020105"
+  },
+  {
+   "name": "ApplicationTag31",
+   "type": "explicit application 31",
+   "value": "5",
+   "der": "7f1f03020105"
+  },
+  {
+   "name": "ImplicitTag",
+   "type": "implicit",
+   "value": "5",
+   "der": "810105"
+  }
+ ]
+}

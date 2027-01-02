@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"reflect"
 	"slices"
@@ -283,10 +284,29 @@ func (b bitStringEncoder) Len() int {
 }
 
 func (b bitStringEncoder) Encode(dst []byte) {
-	dst[0] = byte((8 - b.BitLength%8) % 8)
+	unused := (8 - b.BitLength%8) % 8
+
+	dst[0] = byte(unused)
 	if copy(dst[1:], b.Bytes) != len(b.Bytes) {
 		panic("internal error")
 	}
+
+	if unused > 0 {
+		dst[len(b.Bytes)] &= 0xff << unused
+	}
+}
+
+func makeBitString(b BitString) (e encoder, err error) {
+	octets := b.BitLength / 8
+	if b.BitLength%8 != 0 {
+		octets++
+	}
+
+	if b.BitLength < 0 || octets != len(b.Bytes) {
+		return nil, StructuralError{fmt.Sprintf("bit string has %d octets for %d bits", len(b.Bytes), b.BitLength)}
+	}
+
+	return bitStringEncoder(b), nil
 }
 
 type oidEncoder []int
@@ -308,8 +328,14 @@ func (oid oidEncoder) Encode(dst []byte) {
 }
 
 func makeObjectIdentifier(oid []int) (e encoder, err error) {
-	if len(oid) < 2 || oid[0] > 2 || (oid[0] < 2 && oid[1] >= 40) {
+	if len(oid) < 2 || oid[0] > 2 || (oid[0] < 2 && oid[1] >= 40) || oid[1] > math.MaxInt-80 {
 		return nil, StructuralError{"invalid object identifier"}
+	}
+
+	for _, arc := range oid {
+		if arc < 0 {
+			return nil, StructuralError{"invalid object identifier"}
+		}
 	}
 
 	return oidEncoder(oid), nil
@@ -351,8 +377,12 @@ func makeNumericString(s string) (e encoder, err error) {
 	return stringEncoder(s), nil
 }
 
-func makeUTF8String(s string) encoder {
-	return stringEncoder(s)
+func makeUTF8String(s string) (e encoder, err error) {
+	if !utf8.ValidString(s) {
+		return nil, errors.New("asn1: string not valid UTF-8")
+	}
+
+	return stringEncoder(s), nil
 }
 
 func appendTwoDigits(dst []byte, v int) []byte {
@@ -368,7 +398,7 @@ func appendFourDigits(dst []byte, v int) []byte {
 }
 
 func outsideUTCRange(t time.Time) bool {
-	year := t.Year()
+	year := t.UTC().Year()
 	return year < 1950 || year >= 2050
 }
 
@@ -432,26 +462,7 @@ func appendTimeCommon(dst []byte, t time.Time) []byte {
 	dst = appendTwoDigits(dst, min)
 	dst = appendTwoDigits(dst, sec)
 
-	_, offset := t.Zone()
-
-	switch {
-	case offset/60 == 0:
-		return append(dst, 'Z')
-	case offset > 0:
-		dst = append(dst, '+')
-	case offset < 0:
-		dst = append(dst, '-')
-	}
-
-	offsetMinutes := offset / 60
-	if offsetMinutes < 0 {
-		offsetMinutes = -offsetMinutes
-	}
-
-	dst = appendTwoDigits(dst, offsetMinutes/60)
-	dst = appendTwoDigits(dst, offsetMinutes%60)
-
-	return dst
+	return append(dst, 'Z')
 }
 
 func stripTagAndLength(in []byte) []byte {
@@ -468,7 +479,10 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 	case flagType:
 		return bytesEncoder(nil), nil
 	case timeType:
+		// DER requires times to be in UTC and end in Z. X.690 11.7.1 and 11.8.1, RFC 4120 5.2.3.
 		t, _ := reflect.TypeAssert[time.Time](value)
+
+		t = t.UTC()
 		if params.timeType == TagGeneralizedTime || outsideUTCRange(t) {
 			return makeGeneralizedTime(t)
 		}
@@ -476,7 +490,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		return makeUTCTime(t)
 	case bitStringType:
 		v, _ := reflect.TypeAssert[BitString](value)
-		return bitStringEncoder(v), nil
+		return makeBitString(v)
 	case objectIdentifierType:
 		v, _ := reflect.TypeAssert[ObjectIdentifier](value)
 		return makeObjectIdentifier(v)
@@ -596,7 +610,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		case TagNumericString:
 			return makeNumericString(v.String())
 		default:
-			return makeUTF8String(v.String()), nil
+			return makeUTF8String(v.String())
 		}
 	}
 
@@ -669,10 +683,6 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 			// sufficiently limited, otherwise we'll use a UTF8String.
 			for _, r := range v.String() {
 				if r >= utf8.RuneSelf || !isPrintable(byte(r), rejectAsterisk, rejectAmpersand) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
-					if !utf8.ValidString(v.String()) {
-						return nil, errors.New("asn1: string not valid UTF-8")
-					}
-
 					tag = TagUTF8String
 
 					break
@@ -765,6 +775,8 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 //	numeric:     causes strings to be marshaled as ASN.1, NumericString values
 //	utc:         causes time.Time to be marshaled as ASN.1, UTCTime values
 //	generalized: causes time.Time to be marshaled as ASN.1, GeneralizedTime values
+//
+// Unlike in the standard library, times are converted to UTC, as DER requires.
 func Marshal(val any, opts ...MarshalOpt) ([]byte, error) {
 	return MarshalWithParams(val, "", opts...)
 }

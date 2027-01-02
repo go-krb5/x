@@ -21,6 +21,55 @@ func TestUnmarshalExplicitFieldMustFillItsTag(t *testing.T) {
 	assert.Contains(t, err.Error(), "explicit tag")
 }
 
+func TestExplicitClassesRoundTrip(t *testing.T) {
+	testCases := []struct {
+		name     string
+		params   string
+		expected []byte
+	}{
+		// X.690 Section 8.14.
+		{"ShouldHandleContextSpecific", "explicit,tag:3", []byte{0xa3, 0x03, 0x02, 0x01, 0x05}},
+		{"ShouldHandleApplication", "explicit,application,tag:3", []byte{0x63, 0x03, 0x02, 0x01, 0x05}},
+		{"ShouldHandlePrivate", "explicit,private,tag:3", []byte{0xe3, 0x03, 0x02, 0x01, 0x05}},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := MarshalWithParams(5, tc.params)
+			require.NoError(t, err)
+			require.Equal(t, tc.expected, b)
+
+			var actual int
+
+			rest, err := UnmarshalWithParams(b, &actual, tc.params)
+			require.NoError(t, err)
+			assert.Empty(t, rest)
+			assert.Equal(t, 5, actual)
+		})
+	}
+}
+
+func TestExplicitPrivateOptionalRoundTrip(t *testing.T) {
+	expected := explicitPrivateOptional{A: 5, B: 6}
+
+	b, err := Marshal(expected)
+	require.NoError(t, err)
+
+	var actual explicitPrivateOptional
+
+	_, err = Unmarshal(b, &actual)
+	require.NoError(t, err)
+	assert.Equal(t, expected, actual)
+}
+
+func TestUnmarshalExplicitPrivateRejectsOtherClass(t *testing.T) {
+	var actual int
+
+	_, err := UnmarshalWithParams([]byte{0xa3, 0x03, 0x02, 0x01, 0x05}, &actual, "explicit,private,tag:3")
+
+	require.ErrorContains(t, err, "explicitly tagged member didn't match")
+}
+
 func TestUnmarshalTopLevelExplicitMayEndEarly(t *testing.T) {
 	der := []byte{0x60, 0x0e, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x12, 0x01, 0x02, 0x02, 0x01, 0x00, 0xab}
 
@@ -35,4 +84,9 @@ func TestUnmarshalTopLevelExplicitMayEndEarly(t *testing.T) {
 type explicitSiblings struct {
 	A int `asn1:"explicit,tag:0"`
 	B int `asn1:"explicit,tag:1"`
+}
+
+type explicitPrivateOptional struct {
+	A int `asn1:"optional,explicit,private,tag:3"`
+	B int `asn1:"optional,tag:9"`
 }

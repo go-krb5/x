@@ -9,6 +9,7 @@ package asn1
 import (
 	"bytes"
 	"encoding/hex"
+	"math"
 	"math/big"
 	"reflect"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMarshal(t *testing.T) {
@@ -41,7 +43,7 @@ func TestMarshal(t *testing.T) {
 		{"ShouldHandleFlagsFalse", flagTest{false}, "3000"},
 		{"ShouldHandleTimeZero", time.Unix(0, 0).UTC(), "170d3730303130313030303030305a"},
 		{"ShouldHandleTimeReal", time.Unix(1258325776, 0).UTC(), "170d3039313131353232353631365a"},
-		{"ShouldHandleTimeNotUTC", time.Unix(1258325776, 0).In(PST), "17113039313131353134353631362d30383030"},
+		{"ShouldHandleTimeNotUTC", time.Unix(1258325776, 0).In(PST), "170d3039313131353232353631365a"},
 		{"ShouldHandleTimeFarInFuture", farFuture(), "180f32313030303430353132303130315a"},
 		{"ShouldHandleGeneralizedTime", generalizedTimeTest{time.Unix(1258325776, 0).UTC()}, "3011180f32303039313131353232353631365a"},
 		{"ShouldHandleBitString", BitString{[]byte{0x80}, 1}, "03020780"},
@@ -133,6 +135,63 @@ func TestMarshalError(t *testing.T) {
 		if !strings.Contains(err.Error(), test.err) {
 			t.Errorf("#%d got: %v want %v", i, err, test.err)
 		}
+	}
+}
+
+func TestMarshalInvalidValues(t *testing.T) {
+	testCases := []struct {
+		name   string
+		have   any
+		params string
+		err    string
+	}{
+		// X.690 Section 8.6.
+		{"ShouldRejectBitStringWithSurplusOctets", BitString{[]byte{0x80, 0x00}, 1}, "", "bit string has 2 octets for 1 bits"},
+		{"ShouldRejectBitStringWithMissingOctets", BitString{[]byte{0x80}, 9}, "", "bit string has 1 octets for 9 bits"},
+		{"ShouldRejectBitStringWithoutLength", BitString{Bytes: []byte{0x80}}, "", "bit string has 1 octets for 0 bits"},
+		{"ShouldRejectBitStringWithNegativeLength", BitString{BitLength: -1}, "", "bit string has 0 octets for -1 bits"},
+		{"ShouldRejectBitStringWithLargestLength", BitString{BitLength: math.MaxInt}, "", "bit string has 0 octets"},
+		// X.690 Section 8.19.
+		{"ShouldRejectOIDWithNegativeFirstArc", ObjectIdentifier{-1, 2}, "", "invalid object identifier"},
+		{"ShouldRejectOIDWithNegativeSecondArc", ObjectIdentifier{2, -1}, "", "invalid object identifier"},
+		{"ShouldRejectOIDWithNegativeArc", ObjectIdentifier{1, 2, -3, 4}, "", "invalid object identifier"},
+		{"ShouldRejectOIDWithSecondArcTooLarge", ObjectIdentifier{2, math.MaxInt - 79}, "", "invalid object identifier"},
+		// X.690 Section 8.23.
+		{"ShouldRejectInvalidUTF8", "\xff", "utf8", "string not valid UTF-8"},
+		{"ShouldRejectInvalidUTF8WithoutTag", "\xff", "", "string not valid UTF-8"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := MarshalWithParams(tc.have, tc.params)
+
+			require.ErrorContains(t, err, tc.err)
+		})
+	}
+}
+
+func TestMarshalBitStringClearsUnusedBits(t *testing.T) {
+	testCases := []struct {
+		name     string
+		have     BitString
+		expected []byte
+	}{
+		// X.690 Section 11.2.1.
+		{"ShouldClearUnusedBits", BitString{[]byte{0xff, 0xff}, 12}, []byte{0x03, 0x03, 0x04, 0xff, 0xf0}},
+		{"ShouldKeepAllBitsOfFullOctets", BitString{[]byte{0xff}, 8}, []byte{0x03, 0x02, 0x00, 0xff}},
+		{"ShouldHandleEmpty", BitString{}, []byte{0x03, 0x01, 0x00}},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			have := bytes.Clone(tc.have.Bytes)
+
+			actual, err := Marshal(tc.have)
+
+			require.NoError(t, err)
+			assert.Equal(t, tc.expected, actual)
+			assert.Equal(t, have, tc.have.Bytes)
+		})
 	}
 }
 
