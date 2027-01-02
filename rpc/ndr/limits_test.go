@@ -240,7 +240,9 @@ func TestDecodeBoundsVaryingOffsetRegionByMemory(t *testing.T) {
 	)
 
 	alloc := allocatedBy(t, func() {
-		err = NewDecoder(bytes.NewReader(b)).Decode(&got)
+		dec := NewDecoder(bytes.NewReader(b))
+		dec.SkipConsistencyChecks = true
+		err = dec.Decode(&got)
 	})
 	assert.Error(t, err)
 	assert.Less(t, alloc, uint64(8<<20))
@@ -250,7 +252,10 @@ func TestDecodeAcceptsVaryingOffsetWithinMemoryBudget(t *testing.T) {
 	b := varyingStream(1<<10, 4, 1)
 
 	var got structWithWideVaryingElements
-	require.NoError(t, NewDecoder(bytes.NewReader(b)).Decode(&got))
+
+	dec := NewDecoder(bytes.NewReader(b))
+	dec.SkipConsistencyChecks = true
+	require.NoError(t, dec.Decode(&got))
 	assert.Len(t, got.A, 5)
 }
 

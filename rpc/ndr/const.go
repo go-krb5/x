@@ -13,8 +13,10 @@ const (
 	TagPointer    = "pointer"
 	TagPipe       = "pipe"
 	// TagNullTerminated marks a string whose wire representation carries a
-	// trailing NUL code unit. It affects encoding only: the decoder strips a
-	// trailing NUL whenever one is present. Without it a string is encoded as
+	// trailing NUL code unit. The decoder strips a trailing NUL with or without
+	// it, except from a string with a length_is that doesn't have this tag, as
+	// that gives the length without a terminator. SkipConsistencyChecks of the
+	// Decoder strips that one too. Without this tag a string is encoded as
 	// exactly its UTF-16 code units, which is the form used by the
 	// RPC_UNICODE_STRING buffers in an MS-PAC.
 	TagNullTerminated = "nullterminated"
@@ -24,6 +26,26 @@ const (
 	// comes from this tag rather than from the Go type. MIDL's [v1_enum], which
 	// is 4 octets, is an untagged 32-bit field.
 	TagEnum = "enum"
+)
+
+// Struct tags that declare the IDL attributes which relate the fields of a structure.
+const (
+	// TagSizeIs names the earlier field that dictates the maximum count of a conformant array or string, such as
+	// size_is:GroupCount. The value may be divided, as in size_is:MaximumLength/2. Only arrays of one dimension are
+	// supported.
+	TagSizeIs = "size_is"
+	// TagLengthIs names the earlier field that dictates the actual count of a varying array or string, in the same form.
+	TagLengthIs = "length_is"
+	// TagRange limits an integer to an inclusive range, such as range:1:10. MS-RPCE 2.2.4.14.
+	TagRange = "range"
+)
+
+// The values of size_is and length_is once they are evaluated. If the field that gives them is a pointer whose referent was
+// not read yet, observedValue is the index of the counts to compare with them later.
+const (
+	sizeValue     = "X-size"
+	lengthValue   = "X-length"
+	observedValue = "X-observed"
 )
 
 const (

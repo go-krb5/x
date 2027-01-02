@@ -33,7 +33,7 @@ func uint16SliceToString(a []uint16) string {
 	return string(utf16.Decode(a))
 }
 
-func (dec *Decoder) readString(ndrTag tags) (string, error) {
+func (dec *Decoder) readString(ndrTag tags) (string, error) { //nolint:gocyclo // One switch over the kinds of value.
 	var (
 		m   uint32
 		err error
@@ -54,6 +54,12 @@ func (dec *Decoder) readString(ndrTag tags) (string, error) {
 		conformant = false
 	}
 
+	if conformant {
+		if err = dec.checkSize(ndrTag, m); err != nil {
+			return "", err
+		}
+	}
+
 	o, err := dec.readUint32()
 	if err != nil {
 		return "", fmt.Errorf("could not read string offset: %v", err)
@@ -72,6 +78,10 @@ func (dec *Decoder) readString(ndrTag tags) (string, error) {
 		return "", Errorf("string actual count %d exceeds its max count %d", s, m)
 	}
 
+	if err = dec.checkVariance(ndrTag, o, s); err != nil {
+		return "", err
+	}
+
 	n := int(s)
 	if err := dec.checkAllocatable(reflect.TypeOf(uint16(0)), n); err != nil {
 		return "", err
@@ -82,6 +92,11 @@ func (dec *Decoder) readString(ndrTag tags) (string, error) {
 		if a[i], err = dec.readUint16(); err != nil {
 			return "", fmt.Errorf("could not read string code unit %d: %v", i, err)
 		}
+	}
+
+	// A NUL that length_is counts is part of the string, as a terminator is not counted. MS-DTYP 2.3.10.
+	if _, counted := ndrTag.Map[TagLengthIs]; counted && !ndrTag.HasValue(TagNullTerminated) && !dec.SkipConsistencyChecks {
+		return string(utf16.Decode(a)), nil
 	}
 
 	return uint16SliceToString(a), nil
@@ -100,6 +115,12 @@ func (dec *Decoder) readStringsArray(v reflect.Value, tag reflect.StructTag, def
 			n, err := dec.precedingMax()
 			if err != nil {
 				return err
+			}
+
+			if i == 0 {
+				if err = dec.checkSize(ndrTag, n); err != nil {
+					return err
+				}
 			}
 
 			m = append(m, int(n))
@@ -121,7 +142,8 @@ func (dec *Decoder) readStringsArray(v reflect.Value, tag reflect.StructTag, def
 		// C706 14.3.5: a non-varying array of strings carries no offsets or actual counts of its own.
 		err = dec.fillStringElements(v, t, m, sub, def)
 	} else {
-		err = dec.fillVaryingArray(v, sub, def)
+		// length_is is for the array, and sub is for each string.
+		err = dec.fillVaryingArray(v, sub, ndrTag, def)
 	}
 
 	if err != nil {

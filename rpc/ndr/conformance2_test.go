@@ -82,7 +82,11 @@ func TestDecodeConformantVaryingArrayWithOffset(t *testing.T) {
 	require.NoError(t, err)
 
 	var got StructWithConformantVaryingSlice
-	require.NoError(t, NewDecoder(bytes.NewReader(b)).Decode(&got))
+	require.ErrorContains(t, NewDecoder(bytes.NewReader(b)).Decode(&got), "offset")
+
+	dec := NewDecoder(bytes.NewReader(b))
+	dec.SkipConsistencyChecks = true
+	require.NoError(t, dec.Decode(&got))
 	assert.Equal(t, []uint32{0, 0, 10, 11, 12}, got.A,
 		"three elements must be read and placed at the offset")
 }
@@ -93,7 +97,11 @@ func TestDecodeVaryingArrayWithOffset(t *testing.T) {
 	require.NoError(t, err)
 
 	var got StructWithVaryingSlice
-	require.NoError(t, NewDecoder(bytes.NewReader(b)).Decode(&got))
+	require.ErrorContains(t, NewDecoder(bytes.NewReader(b)).Decode(&got), "offset")
+
+	dec := NewDecoder(bytes.NewReader(b))
+	dec.SkipConsistencyChecks = true
+	require.NoError(t, dec.Decode(&got))
 	assert.Equal(t, []uint32{0, 0, 10, 11, 12}, got.A)
 }
 

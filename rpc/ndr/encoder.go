@@ -270,7 +270,7 @@ func (enc *Encoder) scanConformantArrays(s any, tag reflect.StructTag) error {
 	return nil
 }
 
-func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
+func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error { //nolint:gocyclo // One switch over the kinds of value.
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
 		return nil
@@ -284,7 +284,17 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 		}
 
 		for i := 0; i < v.NumField(); i++ {
-			if err := enc.conformantScan(v.Field(i), v.Type().Field(i).Tag); err != nil {
+			// The maximum count of a referent isn't hoisted, and a union may not select the field.
+			if field := parseTags(v.Type().Field(i).Tag); field.HasValue(TagPointer) {
+				continue
+			}
+
+			fieldTag, err := evaluateCounts(v, i, v.Type().Field(i).Tag)
+			if err != nil {
+				return fmt.Errorf("%s.%s: %v", v.Type().Name(), v.Type().Field(i).Name, err)
+			}
+
+			if err := enc.conformantScan(v.Field(i), fieldTag); err != nil {
 				return err
 			}
 		}
@@ -293,17 +303,36 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 			break
 		}
 
-		enc.conformantMax = append(enc.conformantMax, uint32(stringUTF16Len(v.String(), ndrTag.HasValue(TagNullTerminated)))) //nolint:gosec // The value is known to be in range or is truncated on purpose.
+		n, ok, err := ndrTag.maximumCount()
+		if err != nil {
+			return err
+		}
+
+		if !ok {
+			n = uint32(stringUTF16Len(v.String(), ndrTag.HasValue(TagNullTerminated))) //nolint:gosec // The value is known to be in range or is truncated on purpose.
+		}
+
+		enc.conformantMax = append(enc.conformantMax, n)
 	case reflect.Slice:
 		if !ndrTag.HasValue(TagConformant) {
 			break
+		}
+
+		size, ok, err := ndrTag.maximumCount()
+		if err != nil {
+			return err
 		}
 
 		d, t := sliceDimensions(v.Type())
 
 		dims := sliceDimLengths(v, d)
 		for i := 0; i < d; i++ {
-			enc.conformantMax = append(enc.conformantMax, uint32(dims[i])) //nolint:gosec // The value is known to be in range or is truncated on purpose.
+			n := uint32(dims[i]) //nolint:gosec // The value is known to be in range or is truncated on purpose.
+			if i == 0 && ok {
+				n = size
+			}
+
+			enc.conformantMax = append(enc.conformantMax, n)
 		}
 		// C706 14.3.5 has a common max for the strings within the array.
 		if t.Kind() == reflect.String && enc.CommonStringLength {
@@ -316,7 +345,7 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 
 func (enc *Encoder) skipConformantMax(s any, tag reflect.StructTag) error {
 	for i := 0; i < conformantSlots(s, tag, enc.CommonStringLength); i++ {
-		if _, err := enc.precedingMax(); err != nil {
+		if err := enc.precedingMax(); err != nil {
 			return err
 		}
 	}
@@ -344,6 +373,10 @@ func (enc *Encoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 		}
 
 		if null {
+			if n, ok := ndrTag.count(sizeValue); ok && n != 0 {
+				return true, fmt.Errorf("%s gives a count of %d but there are no elements", ndrTag.Map[TagSizeIs], n)
+			}
+
 			if err := enc.writeUint32(0); err != nil {
 				return true, fmt.Errorf("could not write nil pointer: %v", err)
 			}
@@ -355,7 +388,7 @@ func (enc *Encoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 			return true, fmt.Errorf("could not write pointer referent: %v", err)
 		}
 		// Add the referent to the deferred items written at the end of the structure.
-		*def = append(*def, deferedPtr{v, ndrTag.StructTag()})
+		*def = append(*def, deferedPtr{v: v, tag: ndrTag.StructTag()})
 
 		return true, nil
 	}
@@ -428,6 +461,9 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		conformant := ndrTag.HasValue(TagConformant)
 
 		nullTerminated := ndrTag.HasValue(TagNullTerminated)
+		if err := checkCounts(ndrTag, stringUTF16Len(v.String(), nullTerminated), true); err != nil {
+			return err
+		}
 		// strings are always varying so this is assumed without an explicit tag.
 		if ndrTag.HasValue(stringMaxValue) {
 			if err := enc.writeUint32(uint32(stringUTF16Len(v.String(), nullTerminated))); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
@@ -476,6 +512,10 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 			}
 
 			break
+		}
+
+		if err := checkCounts(ndrTag, v.Len(), varying); err != nil {
+			return err
 		}
 
 		d, t := sliceDimensions(v.Type())
@@ -570,6 +610,14 @@ func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 
 				continue
 			}
+		}
+
+		if structTag, err = evaluateCounts(v, i, structTag); err != nil {
+			return fmt.Errorf("could not write struct field %s: %v", fieldName, err)
+		}
+
+		if err = checkRange(v.Field(i), structTag); err != nil {
+			return fmt.Errorf("could not write struct field %s: %v", fieldName, err)
 		}
 
 		if v.Field(i).Type().Implements(reflect.TypeOf(new(RawBytes)).Elem()) &&

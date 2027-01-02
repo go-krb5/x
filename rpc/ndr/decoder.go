@@ -21,6 +21,19 @@ type Decoder struct {
 	// large read. Zero selects defaultMaxObjectBuffer.
 	MaxObjectBufferLength int
 
+	// SkipConsistencyChecks accepts a stream that contradicts itself. By default such a stream is rejected, as the strict
+	// data consistency checks of MS-RPCE 3.1.1.5.3 recommend:
+	//
+	//   - a maximum or actual count that is not what size_is or length_is gives, 3.1.1.5.3.2.1.1 and 3.1.1.5.3.2.1.8
+	//   - an array with an offset, which first_is would have to give, 3.1.1.5.3.2.1.7
+	//   - a union whose discriminant is not the field that selects it, 3.1.1.5.3.2.1.11
+	//   - an integer that is not in its range, 3.1.1.5.3.2.2.4
+	//   - a NULL pointer to an array whose size is not zero, 3.1.1.5.3.3.1.2
+	//
+	// Warning: the length of a slice may then differ from the field that is its count. Use len and not that field, as
+	// the stream may come from an attacker. Arrays with an offset have elements before it that were not sent.
+	SkipConsistencyChecks bool
+
 	// CommonStringLength decodes conformant arrays of strings in the form of C706 14.3.5, in which one maximum count
 	// that all strings share precedes the array. MS-RPCE 2.2.4.4 overrides that: each string has its own maximum count,
 	// which is what is used by default.
@@ -39,6 +52,7 @@ type Decoder struct {
 	conformantMax []uint32            // conformant max values that were moved to the beginning of the structure.
 	s             any                 // pointer to the structure being populated.
 	current       []string            // keeps track of the current field being populated.
+	observed      []*observedCounts   // counts to compare with a field that is a pointer once its referent is read.
 	referents     map[uint32]struct{} // referent ids of the embedded pointers of the current top-level type.
 	depth         int                 // number of referents that contain the one being populated.
 }
@@ -46,6 +60,8 @@ type Decoder struct {
 type deferedPtr struct {
 	v   reflect.Value
 	tag reflect.StructTag
+	// check is set for a check that has to follow the referents before it, instead of for a referent.
+	check func() error
 }
 
 // NewDecoder creates a new instance of a NDR Decoder.
@@ -88,6 +104,7 @@ func (dec *Decoder) Decode(s any) error {
 	dec.r = dec.src
 	dec.conformantMax = nil
 	dec.current = nil
+	dec.observed = nil
 	dec.referents = map[uint32]struct{}{}
 
 	dec.depth = 0
@@ -216,13 +233,24 @@ func (dec *Decoder) process(s any, tag reflect.StructTag) error {
 	}
 	// Read any deferred referents associated with pointers.
 	for _, p := range localDef {
-		err = dec.process(p.v, p.tag)
-		if err != nil {
+		if err = dec.processDeferred(p); err != nil {
 			return fmt.Errorf("could not decode deferred referent: %v", err)
 		}
 	}
 
 	return nil
+}
+
+func (dec *Decoder) processDeferred(p deferedPtr) error {
+	if p.check != nil {
+		return p.check()
+	}
+
+	if err := dec.process(p.v, p.tag); err != nil || dec.SkipConsistencyChecks {
+		return err
+	}
+
+	return checkRange(p.v, p.tag)
 }
 
 func (dec *Decoder) scanConformantArrays(s any, tag reflect.StructTag) error {
@@ -304,10 +332,15 @@ func (dec *Decoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 
 			dec.referents[p] = struct{}{}
 			// if pointer is not zero add to the deferred items at end of stream.
-			*def = append(*def, deferedPtr{v, ndrTag.StructTag()})
-		} else if v.CanSet() {
+			*def = append(*def, deferedPtr{v: v, tag: ndrTag.StructTag()})
+		} else {
+			if err = dec.checkNull(ndrTag); err != nil {
+				return true, err
+			}
 			// There is no referent, so nothing that the value held before may remain.
-			v.SetZero()
+			if v.CanSet() {
+				v.SetZero()
+			}
 		}
 
 		return true, nil
@@ -484,7 +517,7 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 				return err
 			}
 		case varying:
-			err := dec.fillVaryingArray(v, tag, localDef)
+			err := dec.fillVaryingArray(v, tag, ndrTag, localDef)
 			if err != nil {
 				return err
 			}
@@ -525,6 +558,8 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 	var unionField string // field to fill if struct is a union.
 
 	var unionSelected bool
+
+	var discriminant reflect.Value // the first of the two copies of the discriminant.
 	// Go through each field in the struct and recursively fill.
 	for i := 0; i < v.NumField(); i++ {
 		fieldName := v.Type().Field(i).Name
@@ -536,7 +571,7 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 		// Union handling.
 		if !unionTag.IsValid() {
 			// Is this field a union tag?
-			unionTag, err = dec.isUnion(v.Field(i), structTag)
+			unionTag, discriminant, err = dec.isUnion(v.Field(i), structTag)
 			if err != nil {
 				return err
 			}
@@ -569,6 +604,12 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 			}
 		}
 
+		var check func() error
+
+		if structTag, check, err = dec.correlate(v, i, structTag); err != nil {
+			return fmt.Errorf("could not fill struct field(%s): %v", strings.Join(dec.current, "/"), err)
+		}
+
 		// Check if field is a pointer.
 		if v.Field(i).Type().Implements(reflect.TypeOf(new(RawBytes)).Elem()) &&
 			v.Field(i).Type().Kind() == reflect.Slice && v.Field(i).Type().Elem().Kind() == reflect.Uint8 {
@@ -596,6 +637,24 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 			}
 		}
 
+		if check != nil {
+			*localDef = append(*localDef, deferedPtr{check: check})
+		}
+
+		if !dec.SkipConsistencyChecks {
+			// The referent of a pointer is read and checked later.
+			if !ndrTag.HasValue(TagPointer) {
+				if err = checkRange(v.Field(i), structTag); err != nil {
+					return fmt.Errorf("could not fill struct field(%s): %v", strings.Join(dec.current, "/"), err)
+				}
+			}
+
+			if discriminant.IsValid() && !discriminant.Equal(v.Field(i)) {
+				return Errorf("union discriminant %v of %s is not the %v that selects it", v.Field(i), v.Type().Name(), discriminant)
+			}
+		}
+
+		discriminant = reflect.Value{}
 		dec.current = dec.current[:len(dec.current)-1] // This field has been filled so remove it from the current field tracker.
 	}
 
