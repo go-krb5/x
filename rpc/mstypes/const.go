@@ -14,8 +14,11 @@ const (
 
 const maxUncompressedClaimsSetSize = 16 << 20
 
-// ClaimsSourceTypeAD https://msdn.microsoft.com/en-us/library/hh553809.aspx
-const ClaimsSourceTypeAD uint16 = 1
+// Claims source type assigned numbers. https://msdn.microsoft.com/en-us/library/hh553809.aspx
+const (
+	ClaimsSourceTypeAD          uint16 = 1
+	ClaimsSourceTypeCertificate uint16 = 2
+)
 
 // Claim Type assigned numbers.
 const (
