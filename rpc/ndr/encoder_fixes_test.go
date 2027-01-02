@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -13,12 +17,14 @@ import (
 
 func TestEncodeReuseEmitsEachTypeOnce(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 
 	require.NoError(t, enc.Encode(&SimpleTest{A: 1, B: 2}))
 	require.NoError(t, enc.Encode(&SimpleTest{A: 3, B: 4}))
 
 	dec := NewDecoder(bytes.NewReader(buf.Bytes()))
+
 	var first, second SimpleTest
 	require.NoError(t, dec.Decode(&first))
 	require.NoError(t, dec.Decode(&second))
@@ -71,12 +77,14 @@ func TestEncodeZeroScalarPointersArePresent(t *testing.T) {
 	require.GreaterOrEqual(t, len(b), 28)
 	aRef := binary.LittleEndian.Uint32(b[20:24])
 	bRef := binary.LittleEndian.Uint32(b[24:28])
+
 	assert.NotEqual(t, uint32(0), aRef, "present empty string must not encode as a NULL pointer")
 	assert.NotEqual(t, uint32(0), bRef, "pointer-tagged zero uint32 must not encode as a NULL pointer")
 }
 
 func TestEncodeNonBMPStringUsesSurrogatePairs(t *testing.T) {
 	const s = "a\U0001F600b"
+
 	orig := structWithAstralString{A: s}
 
 	b, err := Marshal(&orig)
@@ -130,6 +138,7 @@ func TestEncodeDistinctReferentIds(t *testing.T) {
 	require.GreaterOrEqual(t, len(b), 28)
 	aRef := binary.LittleEndian.Uint32(b[20:24])
 	bRef := binary.LittleEndian.Uint32(b[24:28])
+
 	assert.NotEqual(t, uint32(0), aRef)
 	assert.NotEqual(t, uint32(0), bRef)
 	assert.NotEqual(t, aRef, bRef, "distinct unique pointers must have distinct referent ids")
@@ -150,6 +159,7 @@ func TestEncodeRawBytesLongerThanSizeErrors(t *testing.T) {
 
 func TestEncodeFailureKeepsCommonHeaderForNextType(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	require.Error(t, enc.Encode(&structWithMultiDimConformant{A: [][]uint32{{1}, {1, 2}}}))
 	require.NoError(t, enc.Encode(&structWithSingleUint32{A: 7}))
@@ -161,8 +171,10 @@ func TestEncodeFailureKeepsCommonHeaderForNextType(t *testing.T) {
 
 func TestEncodeRejectsEndiannessChangeWithinStream(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	require.NoError(t, enc.Encode(&structWithSingleUint32{A: 1}))
+
 	n := buf.Len()
 
 	enc.Endianness = binary.BigEndian
@@ -183,7 +195,9 @@ func TestEncodePartialWriteErrorIsTerminal(t *testing.T) {
 	w := &limitedWriter{limit: 4, err: failure}
 	enc := NewEncoder(w)
 	assert.ErrorIs(t, enc.Encode(&structWithSingleUint32{A: 1}), failure)
+
 	w.limit, w.err = -1, nil
+
 	assert.ErrorIs(t, enc.Encode(&structWithSingleUint32{A: 2}), failure)
 	assert.Equal(t, 4, w.buf.Len())
 }
@@ -195,6 +209,7 @@ func TestEncodeRetriesAfterWriteOfNothing(t *testing.T) {
 	assert.ErrorIs(t, enc.Encode(&structWithSingleUint32{A: 1}), failure)
 
 	w.limit, w.err = -1, nil
+
 	require.NoError(t, enc.Encode(&structWithSingleUint32{A: 2}))
 
 	var out structWithSingleUint32
@@ -215,6 +230,7 @@ func (u testUnionWithConformant) SwitchFunc(tag any) string {
 	case 2:
 		return "Value2"
 	}
+
 	return ""
 }
 
@@ -280,6 +296,8 @@ func (w *limitedWriter) Write(p []byte) (int, error) {
 	if w.limit >= 0 && len(p) > w.limit {
 		p = p[:w.limit]
 	}
+
 	n, _ := w.buf.Write(p)
+
 	return n, w.err
 }

@@ -1,11 +1,15 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 // CypherBlock implements https://msdn.microsoft.com/en-us/library/cc237040.aspx
 type CypherBlock struct {
-	Data [8]byte // size = 8
+	Data [8]byte // size = 8.
 }
 
 // UserSessionKey implements https://msdn.microsoft.com/en-us/library/cc237080.aspx
 type UserSessionKey struct {
-	CypherBlock [2]CypherBlock // size = 2
+	CypherBlock [2]CypherBlock // size = 2.
 }

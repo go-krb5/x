@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -24,10 +28,12 @@ func TestReadCommonHeader(t *testing.T) {
 	for i, test := range tests {
 		b, _ := hex.DecodeString(test.EncodedHex)
 		dec := NewDecoder(bytes.NewReader(b))
+
 		err := dec.readCommonHeader()
 		if err != nil && !test.ExpectFail {
 			t.Errorf("error reading common header of test %d: %v", i, err)
 		}
+
 		if err == nil && test.ExpectFail {
 			t.Errorf("expected failure on reading common header of test %d: %v", i, err)
 		}
@@ -50,18 +56,22 @@ func TestReadPrivateHeader(t *testing.T) {
 	for i, test := range tests {
 		b, _ := hex.DecodeString(test.EncodedHex)
 		dec := NewDecoder(bytes.NewReader(b))
+
 		err := dec.readCommonHeader()
 		if err != nil {
 			t.Errorf("error reading common header of test %d: %v", i, err)
 		}
+
 		err = dec.readPrivateHeader()
 		if err != nil && !test.ExpectFail {
 			t.Errorf("error reading private header of test %d: %v", i, err)
 		}
+
 		if err == nil && test.ExpectFail {
 			t.Errorf("expected failure on reading private header of test %d: %v", i, err)
 		}
-		if dec.ph.ObjectBufferLength != uint32(test.Length) {
+
+		if dec.ph.ObjectBufferLength != uint32(test.Length) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			t.Errorf("Objectbuffer length expected %d actual %d", test.Length, dec.ph.ObjectBufferLength)
 		}
 	}
@@ -72,10 +82,12 @@ func TestBasicDecode(t *testing.T) {
 	b, _ := hex.DecodeString(hexStr)
 	ft := new(SimpleTest)
 	dec := NewDecoder(bytes.NewReader(b))
+
 	err := dec.Decode(ft)
 	if err != nil {
 		t.Fatalf("error decoding: %v", err)
 	}
+
 	assert.Equal(t, uint32(258377425), ft.A, "Value of field A not as expected")
 	assert.Equal(t, uint32(29780581), ft.B, "Value of field B not as expected %d")
 }
@@ -85,6 +97,7 @@ func TestBasicDecodeOverRun(t *testing.T) {
 	b, _ := hex.DecodeString(hexStr)
 	ft := new(SimpleTest)
 	dec := NewDecoder(bytes.NewReader(b))
+
 	err := dec.Decode(ft)
 	if err == nil {
 		t.Errorf("Expected error for trying to read more than the bytes we have")
@@ -96,10 +109,12 @@ func Test_EmbeddedPointers(t *testing.T) {
 	b, _ := hex.DecodeString(hexStr)
 	ft := new(testEmbeddingPointer)
 	dec := NewDecoder(bytes.NewReader(b))
+
 	err := dec.Decode(ft)
 	if err != nil {
 		t.Fatalf("error decoding: %v", err)
 	}
+
 	assert.Equal(t, uint32(1), ft.B)
 	assert.Equal(t, uint32(2), ft.A.D)
 	assert.Equal(t, uint32(3), ft.A.E)
@@ -113,6 +128,7 @@ func TestDecodeAfterFailureDoesNotReuseMaxCounts(t *testing.T) {
 	require.NoError(t, err)
 
 	dec := NewDecoder(bytes.NewReader(b))
+
 	var bad structWithWideFieldBeforeConformant
 	require.Error(t, dec.Decode(&bad))
 

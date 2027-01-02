@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -10,6 +14,7 @@ func (enc *Encoder) isUnion(field reflect.Value, tag reflect.StructTag) (r refle
 	if !ndrTag.HasValue(TagUnionTag) {
 		return
 	}
+
 	r = field
 	// For a non-encapsulated union, the discriminant is marshalled into the
 	// transmitted data stream twice: once here, before the union, and once as
@@ -20,5 +25,6 @@ func (enc *Encoder) isUnion(field reflect.Value, tag reflect.StructTag) (r refle
 			return r, fmt.Errorf("could not write union discriminant: %v", err)
 		}
 	}
+
 	return
 }

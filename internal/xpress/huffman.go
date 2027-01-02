@@ -1,40 +1,12 @@
-// Package xpress implements decompression for the Microsoft Xpress Compression Algorithm.
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
 //
-// Only the LZ77+Huffman variant (compression format 4, COMPRESSION_FORMAT_XPRESS_HUFF) is implemented, as specified
-// in [MS-XCA] section 2.2. The decoder is written for untrusted input: it never allocates more than the caller
-// supplied output size (plus a fixed-size decoding table) and reports malformed input as an error.
-//
-// [MS-XCA]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-xca/a8b7cb0a-92a6-4187-a23b-5e14273b96f8
+// SPDX-License-Identifier: Apache-2.0
+
 package xpress
 
 import (
 	"encoding/binary"
-	"errors"
 	"fmt"
-)
-
-const (
-	huffmanTableSize = 256
-
-	blockHeaderSize = huffmanTableSize + 4
-
-	numSymbols = 512
-
-	maxCodeLength = 15
-
-	decodeTableSize = 1 << maxCodeLength
-
-	blockOutputSize = 1 << 16
-
-	minMatchLength = 3
-)
-
-var (
-	// ErrInvalidSize is returned when the requested decompressed size is negative.
-	ErrInvalidSize = errors.New("xpress: invalid decompressed size")
-
-	// ErrCorrupt is returned (possibly wrapped) when the compressed data is truncated or otherwise not valid.
-	ErrCorrupt = errors.New("xpress: compressed data is not valid")
 )
 
 // DecompressHuffman decompresses LZ77+Huffman compressed data as specified in [MS-XCA] section 2.2.4. The size

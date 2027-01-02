@@ -1,4 +1,7 @@
-// Package mstypes provides implemnations of some Microsoft data types [MS-DTYP] https://msdn.microsoft.com/en-us/library/cc230283.aspx
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 // LPWSTR implements https://msdn.microsoft.com/en-us/library/cc230355.aspx, a [string] wchar_t pointer whose

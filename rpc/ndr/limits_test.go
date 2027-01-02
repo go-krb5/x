@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -16,6 +20,7 @@ func TestDecodeRejectsUnbackedConformantCount(t *testing.T) {
 	require.NoError(t, err)
 
 	var decErr error
+
 	alloc := allocatedBy(t, func() {
 		decErr = NewDecoder(bytes.NewReader(b)).Decode(new(StructWithConformantSlice))
 	})
@@ -30,6 +35,7 @@ func TestDecodeRejectsUnbackedPipeCount(t *testing.T) {
 	require.NoError(t, err)
 
 	var decErr error
+
 	alloc := allocatedBy(t, func() {
 		decErr = NewDecoder(bytes.NewReader(b)).Decode(new(structWithPipe))
 	})
@@ -42,6 +48,7 @@ func TestDecodeRejectsUnbackedVaryingCount(t *testing.T) {
 	require.NoError(t, err)
 
 	var decErr error
+
 	alloc := allocatedBy(t, func() {
 		decErr = NewDecoder(bytes.NewReader(b)).Decode(new(StructWithVaryingSlice))
 	})
@@ -54,6 +61,7 @@ func TestDecodeVaryingCountOverflow(t *testing.T) {
 	require.NoError(t, err)
 
 	var got StructWithVaryingSlice
+
 	err = NewDecoder(bytes.NewReader(b)).Decode(&got)
 	require.Error(t, err, "an offset that overflows when added to the count must be rejected")
 }
@@ -63,6 +71,7 @@ func TestDecodeRejectsUnbackedMultiDimensionalCount(t *testing.T) {
 	require.NoError(t, err)
 
 	var decErr error
+
 	alloc := allocatedBy(t, func() {
 		decErr = NewDecoder(bytes.NewReader(b)).Decode(new(StructWithMultiDimensionalConformantSlice))
 	})
@@ -97,6 +106,7 @@ func TestDecodeZeroDimensionMultiDimensionalArray(t *testing.T) {
 	require.NoError(t, err)
 
 	var got StructWithMultiDimensionalConformantSlice
+
 	err = NewDecoder(bytes.NewReader(b)).Decode(&got)
 	require.NoError(t, err, "a zero-length dimension must decode as an empty array")
 	assert.Empty(t, got.A)
@@ -123,18 +133,24 @@ func TestForEachIndexRowMajor(t *testing.T) {
 
 func TestDecodeMultiDimensionalVaryingAllocatesOnlyTheArray(t *testing.T) {
 	const objLen = 1 << 20
+
 	b := []byte{0x01, 0x10, 0x08, 0x00, 0xcc, 0xcc, 0xcc, 0xcc}
 	b = binary.LittleEndian.AppendUint32(b, objLen)
 	b = binary.LittleEndian.AppendUint32(b, 0)
+
 	body := binary.LittleEndian.AppendUint32(nil, 0x00020000)
 	for _, m := range []uint32{64, 64, 32} {
 		body = binary.LittleEndian.AppendUint32(body, m)
 	}
+
 	body = append(body, make([]byte, 24)...)
 	b = append(b, append(body, make([]byte, objLen-len(body))...)...)
 
-	var got StructWithMultiDimensionalConformantVaryingSlice
-	var err error
+	var (
+		got StructWithMultiDimensionalConformantVaryingSlice
+		err error
+	)
+
 	alloc := allocatedBy(t, func() {
 		err = NewDecoder(bytes.NewReader(b)).Decode(&got)
 	})
@@ -148,6 +164,7 @@ func TestDecodeRejectsOversizedObjectBufferLength(t *testing.T) {
 	require.NoError(t, err)
 
 	var decErr error
+
 	alloc := allocatedBy(t, func() {
 		decErr = NewDecoder(bytes.NewReader(b)).Decode(new(StructWithConformantSlice))
 	})
@@ -166,6 +183,7 @@ func TestDecodeMaxObjectBufferLengthIsConfigurable(t *testing.T) {
 
 	dec = NewDecoder(bytes.NewReader(buf.Bytes()))
 	dec.MaxObjectBufferLength = 1 << 20
+
 	var got StructWithConformantSlice
 	require.NoError(t, dec.Decode(&got))
 	assert.Equal(t, []uint32{1, 2, 3, 4}, got.A)
@@ -191,6 +209,7 @@ func TestDecodeRejectsUnbackedRawBytesSize(t *testing.T) {
 	require.NoError(t, err)
 
 	var decErr error
+
 	alloc := allocatedBy(t, func() {
 		decErr = NewDecoder(bytes.NewReader(b)).Decode(new(structWithUnbackedRawBytes))
 	})
@@ -212,10 +231,14 @@ func TestDecodeMissingConformantMaxErrors(t *testing.T) {
 
 func TestDecodeBoundsVaryingOffsetRegionByMemory(t *testing.T) {
 	const objLen = 1 << 20
+
 	b := varyingStream(objLen, objLen-100, 1)
 
-	var got structWithWideVaryingElements
-	var err error
+	var (
+		got structWithWideVaryingElements
+		err error
+	)
+
 	alloc := allocatedBy(t, func() {
 		err = NewDecoder(bytes.NewReader(b)).Decode(&got)
 	})
@@ -238,29 +261,33 @@ func varyingStream(objLen, offset, count uint32) []byte {
 	body := binary.LittleEndian.AppendUint32(nil, 0x00020000)
 	body = binary.LittleEndian.AppendUint32(body, offset)
 	body = binary.LittleEndian.AppendUint32(body, count)
+
 	return append(b, append(body, make([]byte, int(objLen)-len(body))...)...)
 }
 
 func collectIndices(base, l []int) [][]int {
 	var ps [][]int
+
 	_ = forEachIndex(base, l, func(p []int) error {
 		ps = append(ps, append([]int(nil), p...))
 		return nil
 	})
+
 	return ps
 }
 
 func allocatedBy(t *testing.T, f func()) uint64 {
 	t.Helper()
+
 	var before, after runtime.MemStats
+
 	runtime.GC()
 	runtime.ReadMemStats(&before)
 	f()
 	runtime.ReadMemStats(&after)
+
 	return after.TotalAlloc - before.TotalAlloc
 }
-
-const allocationBudget = 1 << 20
 
 type structWithWideVaryingElements struct {
 	A [][64]byte `ndr:"varying"`

@@ -1,4 +1,7 @@
-// Package ndr provides the ability to unmarshal NDR encoded byte steams into Go data structures
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -10,27 +13,7 @@ import (
 	"strings"
 )
 
-// Struct tag values
-const (
-	TagConformant = "conformant"
-	TagVarying    = "varying"
-	TagPointer    = "pointer"
-	TagPipe       = "pipe"
-	// TagNullTerminated marks a string whose wire representation carries a
-	// trailing NUL code unit. It affects encoding only: the decoder strips a
-	// trailing NUL whenever one is present. Without it a string is encoded as
-	// exactly its UTF-16 code units, which is the form used by the
-	// RPC_UNICODE_STRING buffers in an MS-PAC.
-	TagNullTerminated = "nullterminated"
-	// TagEnum marks a field that NDR represents as an enumerated type, which
-	// C706 14.2.4 defines as a signed short integer of 2 octets. Go models
-	// enums as named integer types that are commonly wider, so the wire width
-	// comes from this tag rather than from the Go type. MIDL's [v1_enum], which
-	// is 4 octets, is an untagged 32-bit field.
-	TagEnum = "enum"
-)
-
-// Decoder unmarshals NDR byte stream data into a Go struct representation
+// Decoder unmarshals NDR byte stream data into a Go struct representation.
 type Decoder struct {
 	// MaxObjectBufferLength bounds how many octets Decode will read for one
 	// top-level type. The object buffer length is declared by the stream, so
@@ -38,18 +21,18 @@ type Decoder struct {
 	// large read. Zero selects defaultMaxObjectBuffer.
 	MaxObjectBufferLength int
 
-	src           *bufio.Reader       // the octet stream
-	r             *bufio.Reader       // current source: the stream for headers, the object buffer for a body
-	common        bool                // whether the stream's common header has been read
-	pos           int                 // octets consumed; NDR alignment is relative to this index
-	limit         int                 // stream index one past the end of the object buffer
-	objLen        int                 // size of the object buffer
-	ch            CommonHeader        // NDR common header
-	ph            PrivateHeader       // NDR private header
-	conformantMax []uint32            // conformant max values that were moved to the beginning of the structure
-	s             any                 // pointer to the structure being populated
-	current       []string            // keeps track of the current field being populated
-	referents     map[uint32]struct{} // referent ids of the embedded pointers of the current top-level type
+	src           *bufio.Reader       // the octet stream.
+	r             *bufio.Reader       // current source: the stream for headers, the object buffer for a body.
+	common        bool                // whether the stream's common header has been read.
+	pos           int                 // octets consumed; NDR alignment is relative to this index.
+	limit         int                 // stream index one past the end of the object buffer.
+	objLen        int                 // size of the object buffer.
+	ch            CommonHeader        // NDR common header.
+	ph            PrivateHeader       // NDR private header.
+	conformantMax []uint32            // conformant max values that were moved to the beginning of the structure.
+	s             any                 // pointer to the structure being populated.
+	current       []string            // keeps track of the current field being populated.
+	referents     map[uint32]struct{} // referent ids of the embedded pointers of the current top-level type.
 }
 
 type deferedPtr struct {
@@ -62,15 +45,18 @@ func NewDecoder(r io.Reader) *Decoder {
 	dec := new(Decoder)
 	dec.src = bufio.NewReader(r)
 	dec.r = dec.src
+
 	return dec
 }
 
 func (dec *Decoder) discard(n int) error {
 	m, err := dec.r.Discard(n)
 	dec.pos += m
+
 	if err != nil {
 		return fmt.Errorf("error discarding %d bytes from stream: %v", n, err)
 	}
+
 	return nil
 }
 
@@ -94,11 +80,13 @@ func (dec *Decoder) Decode(s any) error {
 	dec.r = dec.src
 	dec.conformantMax = nil
 	dec.current = nil
+
 	dec.referents = map[uint32]struct{}{}
 	if !dec.common {
 		if err := dec.readCommonHeader(); err != nil {
 			return err
 		}
+
 		dec.common = true
 	} else {
 		// Step over any padding of the preceding object buffer that its type
@@ -108,10 +96,12 @@ func (dec *Decoder) Decode(s any) error {
 
 	// The private header MUST be aligned on an 8-byte boundary.
 	dec.ensureAlignment(8)
+
 	err := dec.readPrivateHeader()
 	if err != nil {
 		return err
 	}
+
 	if max := dec.maxObjectBuffer(); int64(dec.ph.ObjectBufferLength) > int64(max) {
 		return Errorf("object buffer length %d exceeds the maximum of %d octets; raise"+
 			" Decoder.MaxObjectBufferLength if a buffer this large is expected", dec.ph.ObjectBufferLength, max)
@@ -128,6 +118,7 @@ func (dec *Decoder) Decode(s any) error {
 	if err != nil {
 		return Errorf("could not read object buffer: %v", err)
 	}
+
 	dec.r = bufio.NewReader(bytes.NewReader(body))
 	dec.limit = dec.pos + len(body)
 	dec.objLen = len(body)
@@ -138,6 +129,7 @@ func (dec *Decoder) Decode(s any) error {
 	if err != nil {
 		return Errorf("unable to process byte stream: %v", err)
 	}
+
 	if ref == 0 {
 		return Errorf("the top-level type is a NULL pointer and has no referent to decode")
 	}
@@ -154,30 +146,34 @@ func (dec *Decoder) process(s any, tag reflect.StructTag) error {
 	// http://pubs.opengroup.org/onlinepubs/9629399/chap14.htm#tagfcjh_37
 	v := getReflectValue(s)
 	structure := v.Kind() == reflect.Struct
+
 	err := dec.scanConformantArrays(s, tag)
 	if err != nil {
 		return err
 	}
+
 	if structure {
 		dec.ensureAlignment(typeAlignment(v.Type(), tag))
 	}
-	// Recursively fill the struct fields
+	// Recursively fill the struct fields.
 	var localDef []deferedPtr
 	if structure {
 		err = dec.fillStruct(v, &localDef)
 	} else {
 		err = dec.fill(s, tag, &localDef)
 	}
+
 	if err != nil {
 		return Errorf("could not decode: %v", err)
 	}
-	// Read any deferred referents associated with pointers
+	// Read any deferred referents associated with pointers.
 	for _, p := range localDef {
 		err = dec.process(p.v, p.tag)
 		if err != nil {
 			return fmt.Errorf("could not decode deferred referent: %v", err)
 		}
 	}
+
 	return nil
 }
 
@@ -186,12 +182,14 @@ func (dec *Decoder) scanConformantArrays(s any, tag reflect.StructTag) error {
 	if err != nil {
 		return fmt.Errorf("failed to scan for embedded conformant arrays: %v", err)
 	}
+
 	for i := range dec.conformantMax {
 		dec.conformantMax[i], err = dec.readUint32()
 		if err != nil {
 			return fmt.Errorf("could not read preceding conformant max count index %d: %v", i, err)
 		}
 	}
+
 	return nil
 }
 
@@ -200,12 +198,14 @@ func (dec *Decoder) conformantScan(s any, tag reflect.StructTag) error {
 	if ndrTag.HasValue(TagPointer) {
 		return nil
 	}
+
 	v := getReflectValue(s)
 	switch v.Kind() {
 	case reflect.Struct:
 		if err := checkConformantPlacement(v); err != nil {
 			return err
 		}
+
 		for i := 0; i < v.NumField(); i++ {
 			err := dec.conformantScan(v.Field(i), v.Type().Field(i).Tag)
 			if err != nil {
@@ -216,11 +216,13 @@ func (dec *Decoder) conformantScan(s any, tag reflect.StructTag) error {
 		if !ndrTag.HasValue(TagConformant) {
 			break
 		}
+
 		dec.conformantMax = append(dec.conformantMax, uint32(0))
 	case reflect.Slice:
 		if !ndrTag.HasValue(TagConformant) {
 			break
 		}
+
 		d, t := sliceDimensions(v.Type())
 		for i := 0; i < d; i++ {
 			dec.conformantMax = append(dec.conformantMax, uint32(0))
@@ -230,52 +232,58 @@ func (dec *Decoder) conformantScan(s any, tag reflect.StructTag) error {
 			dec.conformantMax = append(dec.conformantMax, uint32(0))
 		}
 	}
+
 	return nil
 }
 
 func (dec *Decoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) (bool, error) {
-	// Pointer so defer filling the referent
+	// Pointer so defer filling the referent.
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
 		p, err := dec.readUint32()
 		if err != nil {
 			return true, fmt.Errorf("could not read pointer: %v", err)
 		}
+
 		ndrTag.delete(TagPointer)
+
 		if p != 0 {
 			// C706 14.3.10: unique pointers cannot be aliases, so each non-NULL referent id appears once. A repeated
 			// id would otherwise read a second referent that the stream does not carry.
 			if _, ok := dec.referents[p]; ok {
 				return true, Errorf("referent id %#x is repeated but unique pointers cannot be aliases", p)
 			}
+
 			dec.referents[p] = struct{}{}
-			// if pointer is not zero add to the deferred items at end of stream
+			// if pointer is not zero add to the deferred items at end of stream.
 			*def = append(*def, deferedPtr{v, ndrTag.StructTag()})
 		}
+
 		return true, nil
 	}
+
 	return false, nil
 }
 
 func getReflectValue(s any) (v reflect.Value) {
 	if r, ok := s.(reflect.Value); ok {
 		v = r
-	} else {
-		if reflect.ValueOf(s).Kind() == reflect.Ptr {
-			v = reflect.ValueOf(s).Elem()
-		}
+	} else if reflect.ValueOf(s).Kind() == reflect.Pointer {
+		v = reflect.ValueOf(s).Elem()
 	}
+
 	return
 }
 
-func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) error {
+func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) error { //nolint:gocyclo // One switch over the kinds of value.
 	v := getReflectValue(s)
 
-	//// Pointer so defer filling the referent
+	//// Pointer so defer filling the referent.
 	ptr, err := dec.isPointer(v, tag, localDef)
 	if err != nil {
 		return fmt.Errorf("could not process struct field(%s): %v", strings.Join(dec.current, "/"), err)
 	}
+
 	if ptr {
 		return nil
 	}
@@ -285,7 +293,7 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		return dec.fillEnum(v)
 	}
 
-	// Populate the value from the byte stream
+	// Populate the value from the byte stream.
 	switch v.Kind() {
 	case reflect.Struct:
 		// A structure is aligned in the octet stream to the largest of the
@@ -297,61 +305,72 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Uint8:
 		i, err := dec.readUint8()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Uint16:
 		i, err := dec.readUint16()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Uint32:
 		i, err := dec.readUint32()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Uint64:
 		i, err := dec.readUint64()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Int8:
 		i, err := dec.readInt8()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Int16:
 		i, err := dec.readInt16()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Int32:
 		i, err := dec.readInt32()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Int64:
 		i, err := dec.readInt64()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.String:
 		ndrTag := parseTags(tag)
 		conformant := ndrTag.HasValue(TagConformant)
-		// strings are always varying so this is assumed without an explicit tag
-		var s string
-		var err error
+		// strings are always varying so this is assumed without an explicit tag.
+		var (
+			s   string
+			err error
+		)
 		if conformant {
 			s, err = dec.readString(true)
 			if err != nil {
@@ -363,18 +382,21 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 				return fmt.Errorf("could not fill with varying string: %v", err)
 			}
 		}
+
 		v.Set(reflect.ValueOf(s))
 	case reflect.Float32:
 		i, err := dec.readFloat32()
 		if err != nil {
 			return fmt.Errorf("could not fill %v: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Float64:
 		i, err := dec.readFloat64()
 		if err != nil {
 			return fmt.Errorf("could not fill %v: %v", v.Type().Name(), err)
 		}
+
 		v.Set(reflect.ValueOf(i))
 	case reflect.Array:
 		err := dec.fillFixedArray(v, tag, localDef)
@@ -383,45 +405,52 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		}
 	case reflect.Slice:
 		if v.Type().Implements(reflect.TypeOf(new(RawBytes)).Elem()) && v.Type().Elem().Kind() == reflect.Uint8 {
-			//field is for rawbytes
+			// field is for rawbytes.
 			err := dec.readRawBytes(v, tag)
 			if err != nil {
 				return fmt.Errorf("could not fill raw bytes struct field(%s): %v", strings.Join(dec.current, "/"), err)
 			}
+
 			break
 		}
+
 		ndrTag := parseTags(tag)
 		conformant := ndrTag.HasValue(TagConformant)
+
 		varying := ndrTag.HasValue(TagVarying)
 		if ndrTag.HasValue(TagPipe) {
 			err := dec.fillPipe(v, tag)
 			if err != nil {
 				return err
 			}
+
 			break
 		}
+
 		_, t := sliceDimensions(v.Type())
 		if t.Kind() == reflect.String && !ndrTag.HasValue(subStringArrayValue) {
-			// String array
+			// String array.
 			err := dec.readStringsArray(v, tag, localDef)
 			if err != nil {
 				return err
 			}
+
 			break
 		}
-		// varying is assumed as fixed arrays use the Go array type rather than slice
-		if conformant && varying {
+		// varying is assumed as fixed arrays use the Go array type rather than slice.
+		switch {
+		case conformant && varying:
 			err := dec.fillConformantVaryingArray(v, tag, localDef)
 			if err != nil {
 				return err
 			}
-		} else if !conformant && varying {
+		case varying:
 			err := dec.fillVaryingArray(v, tag, localDef)
 			if err != nil {
 				return err
 			}
-		} else {
-			//default to conformant and not varying
+		default:
+			// default to conformant and not varying.
 			err := dec.fillConformantArray(v, tag, localDef)
 			if err != nil {
 				return err
@@ -430,36 +459,42 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	default:
 		return fmt.Errorf("unsupported type")
 	}
+
 	return nil
 }
 
 func (dec *Decoder) readBytes(n int) ([]byte, error) {
-	//TODO make this take an int64 as input to allow for larger values on all systems?
+	// TODO make this take an int64 as input to allow for larger values on all systems?
 	b := make([]byte, n)
 	m, err := io.ReadFull(dec.r, b)
 	dec.pos += m
+
 	if err != nil {
 		return b, fmt.Errorf("error reading bytes from stream: %v", err)
 	}
+
 	return b, nil
 }
 
-func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
+func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { //nolint:gocyclo // One switch over the kinds of value.
 	var err error
-	dec.current = append(dec.current, v.Type().Name()) //Track the current field being filled
-	// in case struct is a union, track this and the selected union field for efficiency
+
+	dec.current = append(dec.current, v.Type().Name()) // Track the current field being filled.
+	// in case struct is a union, track this and the selected union field for efficiency.
 	var unionTag reflect.Value
-	var unionField string // field to fill if struct is a union
+
+	var unionField string // field to fill if struct is a union.
+
 	var unionSelected bool
-	// Go through each field in the struct and recursively fill
+	// Go through each field in the struct and recursively fill.
 	for i := 0; i < v.NumField(); i++ {
 		fieldName := v.Type().Field(i).Name
-		dec.current = append(dec.current, fieldName) //Track the current field being filled
-		//fmt.Fprintf(os.Stderr, "DEBUG Decoding: %s\n", strings.Join(dec.current, "/"))
+		dec.current = append(dec.current, fieldName) // Track the current field being filled.
+		// fmt.Fprintf(os.Stderr, "DEBUG Decoding: %s\n", strings.Join(dec.current, "/")).
 		structTag := v.Type().Field(i).Tag
 		ndrTag := parseTags(structTag)
 
-		// Union handling
+		// Union handling.
 		if !unionTag.IsValid() {
 			// Is this field a union tag?
 			unionTag, err = dec.isUnion(v.Field(i), structTag)
@@ -467,15 +502,17 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
 				return err
 			}
 		} else {
-			// What is the selected field value of the union if we don't already know
+			// What is the selected field value of the union if we don't already know.
 			if !unionSelected {
 				unionField, err = unionSelectedField(v, unionTag)
 				if err != nil {
 					return fmt.Errorf("could not determine selected union value field for %s with discriminant"+
 						" tag %v: %v", v.Type().Name(), unionTag, err)
 				}
+
 				unionSelected = true
 			}
+
 			if ndrTag.HasValue(TagUnionField) && fieldName != unionField {
 				// is a union and this field has not been selected so will skip it.
 				// Its hoisted conformant max counts were still read from the front of
@@ -486,23 +523,27 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
 						return err
 					}
 				}
-				dec.current = dec.current[:len(dec.current)-1] //This field has been skipped so remove it from the current field tracker
+
+				dec.current = dec.current[:len(dec.current)-1] // This field has been skipped so remove it from the current field tracker.
+
 				continue
 			}
 		}
 
-		// Check if field is a pointer
+		// Check if field is a pointer.
 		if v.Field(i).Type().Implements(reflect.TypeOf(new(RawBytes)).Elem()) &&
 			v.Field(i).Type().Kind() == reflect.Slice && v.Field(i).Type().Elem().Kind() == reflect.Uint8 {
-			//field is for rawbytes
+			// field is for rawbytes.
 			structTag, err = addSizeToTag(v, v.Field(i), structTag)
 			if err != nil {
 				return fmt.Errorf("could not get rawbytes field(%s) size: %v", strings.Join(dec.current, "/"), err)
 			}
+
 			ptr, err := dec.isPointer(v.Field(i), structTag, localDef)
 			if err != nil {
 				return fmt.Errorf("could not process struct field(%s): %v", strings.Join(dec.current, "/"), err)
 			}
+
 			if !ptr {
 				err := dec.readRawBytes(v.Field(i), structTag)
 				if err != nil {
@@ -515,8 +556,11 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
 				return fmt.Errorf("could not fill struct field(%s): %v", strings.Join(dec.current, "/"), err)
 			}
 		}
-		dec.current = dec.current[:len(dec.current)-1] //This field has been filled so remove it from the current field tracker
+
+		dec.current = dec.current[:len(dec.current)-1] // This field has been filled so remove it from the current field tracker.
 	}
-	dec.current = dec.current[:len(dec.current)-1] //This field has been filled so remove it from the current field tracker
+
+	dec.current = dec.current[:len(dec.current)-1] // This field has been filled so remove it from the current field tracker.
+
 	return nil
 }

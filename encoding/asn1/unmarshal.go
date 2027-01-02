@@ -1,12 +1,9 @@
 // Copyright 2009 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
-
-// Package asn1 implements parsing of DER-encoded ASN.1 data structures,
-// as defined in ITU-T Rec X.690.
 //
-// See also “A Layman's Guide to a Subset of ASN.1, BER, and DER,”
-// http://luca.ntop.org/Teaching/Appunti/asn1.html.
+// SPDX-License-Identifier: BSD-3-Clause
+
 package asn1
 
 // ASN.1 is a syntax for specifying abstract objects and BER, DER, PER, XER etc
@@ -42,6 +39,7 @@ type StructuralError struct {
 	Msg string
 }
 
+// Error implements the error interface.
 func (e StructuralError) Error() string { return "asn1: structure error: " + e.Msg }
 
 // A SyntaxError suggests that the ASN.1 data is invalid.
@@ -49,11 +47,12 @@ type SyntaxError struct {
 	Msg string
 }
 
+// Error implements the error interface.
 func (e SyntaxError) Error() string { return "asn1: syntax error: " + e.Msg }
 
 // We start by dealing with each of the primitive types in turn.
 
-// BOOLEAN
+// BOOLEAN.
 
 func parseBool(bytes []byte) (ret bool, err error) {
 	if len(bytes) != 1 {
@@ -76,21 +75,25 @@ func parseBool(bytes []byte) (ret bool, err error) {
 	return
 }
 
-// INTEGER
+// INTEGER.
 
 func checkInteger(bytes []byte, allowBER bool) error {
 	if len(bytes) == 0 {
 		return StructuralError{"empty integer"}
 	}
+
 	if allowBER {
 		return nil
 	}
+
 	if len(bytes) == 1 {
 		return nil
 	}
+
 	if (bytes[0] == 0x00 && bytes[1]&0x80 == 0x00) || (bytes[0] == 0xff && bytes[1]&0x80 == 0x80) {
 		return StructuralError{"integer not minimally-encoded"}
 	}
+
 	return nil
 }
 
@@ -98,6 +101,7 @@ func trimInteger(bytes []byte) []byte {
 	for len(bytes) > 1 && (bytes[0] == 0x00 && bytes[1]&0x80 == 0x00 || bytes[0] == 0xff && bytes[1]&0x80 == 0x80) {
 		bytes = bytes[1:]
 	}
+
 	return bytes
 }
 
@@ -115,14 +119,16 @@ func parseInt64(bytes []byte, allowBER bool) (ret int64, err error) {
 		err = StructuralError{"integer too large"}
 		return
 	}
+
 	for bytesRead := 0; bytesRead < len(bytes); bytesRead++ {
 		ret <<= 8
 		ret |= int64(bytes[bytesRead])
 	}
 
 	// Shift up and down in order to sign extend the result.
-	ret <<= 64 - uint8(len(bytes))*8
-	ret >>= 64 - uint8(len(bytes))*8
+	ret <<= 64 - uint8(len(bytes))*8 //nolint:gosec // The value is known to be in range or is truncated on purpose.
+	ret >>= 64 - uint8(len(bytes))*8 //nolint:gosec // The value is known to be in range or is truncated on purpose.
+
 	return
 }
 
@@ -131,35 +137,41 @@ func parseInt32(bytes []byte, ber bool) (int32, error) {
 	if err != nil {
 		return 0, err
 	}
-	if ret64 != int64(int32(ret64)) {
+
+	if ret64 != int64(int32(ret64)) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		return 0, StructuralError{"integer too large"}
 	}
-	return int32(ret64), nil
-}
 
-var bigOne = big.NewInt(1)
+	return int32(ret64), nil //nolint:gosec // The value is known to be in range or is truncated on purpose.
+}
 
 func parseBigInt(bytes []byte, allowBER bool) (*big.Int, error) {
 	if err := checkInteger(bytes, allowBER); err != nil {
 		return nil, err
 	}
+
 	ret := new(big.Int)
+
 	if len(bytes) > 0 && bytes[0]&0x80 == 0x80 {
 		// This is a negative number.
 		notBytes := make([]byte, len(bytes))
 		for i := range notBytes {
 			notBytes[i] = ^bytes[i]
 		}
+
 		ret.SetBytes(notBytes)
 		ret.Add(ret, bigOne)
 		ret.Neg(ret)
+
 		return ret, nil
 	}
+
 	ret.SetBytes(bytes)
+
 	return ret, nil
 }
 
-// BIT STRING
+// BIT STRING.
 
 // BitString is the structure to use when you want an ASN.1 BIT STRING type. A
 // bit string is padded up to the nearest byte in memory and the number of
@@ -175,8 +187,10 @@ func (b BitString) At(i int) int {
 	if i < 0 || i >= b.BitLength {
 		return 0
 	}
+
 	x := i / 8
 	y := 7 - uint(i%8)
+
 	return int(b.Bytes[x]>>y) & 1
 }
 
@@ -189,6 +203,7 @@ func (b BitString) RightAlign() []byte {
 	}
 
 	a := make([]byte, len(b.Bytes))
+
 	a[0] = b.Bytes[0] >> shift
 	for i := 1; i < len(b.Bytes); i++ {
 		a[i] = b.Bytes[i-1] << (8 - shift)
@@ -203,6 +218,7 @@ func parseBitString(bytes []byte) (ret BitString, err error) {
 		err = SyntaxError{"zero length BIT STRING"}
 		return
 	}
+
 	paddingBits := int(bytes[0])
 	if paddingBits > 7 ||
 		len(bytes) == 1 && paddingBits > 0 ||
@@ -210,20 +226,16 @@ func parseBitString(bytes []byte) (ret BitString, err error) {
 		err = SyntaxError{"invalid padding bits in BIT STRING"}
 		return
 	}
+
 	ret.BitLength = (len(bytes)-1)*8 - paddingBits
 	ret.Bytes = bytes[1:]
+
 	return
 }
 
-// NULL
+// NULL.
 
-// NullRawValue is a [RawValue] with its Tag set to the ASN.1 NULL type tag (5).
-var NullRawValue = RawValue{Tag: TagNull}
-
-// NullBytes contains bytes representing the DER-encoded ASN.1 NULL type.
-var NullBytes = []byte{TagNull, 0}
-
-// OBJECT IDENTIFIER
+// OBJECT IDENTIFIER.
 
 // An ObjectIdentifier represents an ASN.1 OBJECT IDENTIFIER.
 type ObjectIdentifier []int
@@ -233,15 +245,18 @@ func (oi ObjectIdentifier) Equal(other ObjectIdentifier) bool {
 	return slices.Equal(oi, other)
 }
 
+// String returns the dotted decimal form of the identifier.
 func (oi ObjectIdentifier) String() string {
 	var s strings.Builder
 	s.Grow(32)
 
 	buf := make([]byte, 0, 19)
+
 	for i, v := range oi {
 		if i > 0 {
 			s.WriteByte('.')
 		}
+
 		s.Write(strconv.AppendInt(buf, int64(v), 10))
 	}
 
@@ -266,6 +281,7 @@ func parseObjectIdentifier(bytes []byte) (s ObjectIdentifier, err error) {
 	if err != nil {
 		return
 	}
+
 	if v < 80 {
 		s[0] = v / 40
 		s[1] = v % 40
@@ -280,66 +296,79 @@ func parseObjectIdentifier(bytes []byte) (s ObjectIdentifier, err error) {
 		if err != nil {
 			return
 		}
+
 		s[i] = v
 	}
+
 	s = s[0:i]
+
 	return
 }
 
-// ENUMERATED
+// ENUMERATED.
 
 // An Enumerated is represented as a plain int.
 type Enumerated int
 
-// FLAG
+// FLAG.
 
 // A Flag accepts any data and is set to true if present.
 type Flag bool
 
 func parseBase128Int(bytes []byte, initOffset int) (ret, offset int, err error) {
 	offset = initOffset
+
 	var ret64 int64
+
 	for shifted := 0; offset < len(bytes); shifted++ {
 		// 5 * 7 bits per byte == 35 bits of data
-		// Thus the representation is either non-minimal or too large for an int32
+		// Thus the representation is either non-minimal or too large for an int32.
 		if shifted == 5 {
 			err = StructuralError{"base 128 integer too large"}
 			return
 		}
+
 		ret64 <<= 7
 		b := bytes[offset]
 		// integers should be minimally encoded, so the leading octet should
-		// never be 0x80
+		// never be 0x80.
 		if shifted == 0 && b == 0x80 {
 			err = SyntaxError{"integer is not minimally encoded"}
 			return
 		}
+
 		ret64 |= int64(b & 0x7f)
 		offset++
+
 		if b&0x80 == 0 {
 			ret = int(ret64)
-			// Ensure that the returned value fits in an int on all platforms
+			// Ensure that the returned value fits in an int on all platforms.
 			if ret64 > math.MaxInt32 {
 				err = StructuralError{"base 128 integer too large"}
 			}
+
 			return
 		}
 	}
+
 	err = SyntaxError{"truncated base 128 integer"}
+
 	return
 }
 
-// UTCTime
+// UTCTime.
 
 func parseUTCTime(bytes []byte) (ret time.Time, err error) {
 	s := string(bytes)
 
 	formatStr := "0601021504Z0700"
+
 	ret, err = time.Parse(formatStr, s)
 	if err != nil {
 		formatStr = "060102150405Z0700"
 		ret, err = time.Parse(formatStr, s)
 	}
+
 	if err != nil {
 		return
 	}
@@ -359,6 +388,7 @@ func parseUTCTime(bytes []byte) (ret time.Time, err error) {
 
 func parseGeneralizedTime(bytes []byte) (ret time.Time, err error) {
 	const formatStr = "20060102150405.999999999Z0700"
+
 	s := string(bytes)
 
 	if ret, err = time.Parse(formatStr, s); err != nil {
@@ -372,7 +402,7 @@ func parseGeneralizedTime(bytes []byte) (ret time.Time, err error) {
 	return
 }
 
-// NumericString
+// NumericString.
 
 func parseNumericString(bytes []byte) (ret string, err error) {
 	for _, b := range bytes {
@@ -380,6 +410,7 @@ func parseNumericString(bytes []byte) (ret string, err error) {
 			return "", SyntaxError{"NumericString contains invalid character"}
 		}
 	}
+
 	return string(bytes), nil
 }
 
@@ -388,7 +419,7 @@ func isNumeric(b byte) bool {
 		b == ' '
 }
 
-// PrintableString
+// PrintableString.
 
 func parsePrintableString(bytes []byte) (ret string, err error) {
 	for _, b := range bytes {
@@ -397,12 +428,13 @@ func parsePrintableString(bytes []byte) (ret string, err error) {
 			return
 		}
 	}
+
 	ret = string(bytes)
+
 	return
 }
 
 type asteriskFlag bool
-type ampersandFlag bool
 
 const (
 	allowAsterisk  asteriskFlag = true
@@ -412,7 +444,9 @@ const (
 	rejectAmpersand ampersandFlag = false
 )
 
-func isPrintable(b byte, asterisk asteriskFlag, ampersand ampersandFlag) bool {
+type ampersandFlag bool
+
+func isPrintable(b byte, asterisk asteriskFlag, ampersand ampersandFlag) bool { //nolint:gocyclo // One switch over the kinds of value.
 	return 'a' <= b && b <= 'z' ||
 		'A' <= b && b <= 'Z' ||
 		'0' <= b && b <= '9' ||
@@ -433,7 +467,7 @@ func isPrintable(b byte, asterisk asteriskFlag, ampersand ampersandFlag) bool {
 		(bool(ampersand) && b == '&')
 }
 
-// IA5String
+// IA5String.
 
 func parseIA5String(bytes []byte) (ret string, err error) {
 	for _, b := range bytes {
@@ -442,19 +476,21 @@ func parseIA5String(bytes []byte) (ret string, err error) {
 			return
 		}
 	}
+
 	ret = string(bytes)
+
 	return
 }
 
-// GeneralString
+// GeneralString.
 
-func parseGeneralString(bytes []byte) (ret string, err error) {
+func parseGeneralString(bytes []byte) (ret string, err error) { //nolint:unparam // The signature is that of the other parsers.
 	return string(bytes), nil
 }
 
-// T61String
+// T61String.
 
-func parseT61String(bytes []byte) (ret string, err error) {
+func parseT61String(bytes []byte) (ret string, err error) { //nolint:unparam // The signature is that of the other parsers.
 	// T.61 is a defunct ITU 8-bit character encoding which preceded Unicode.
 	// T.61 uses a code page layout that _almost_ exactly maps to the code
 	// page layout of the ISO 8859-1 (Latin-1) character encoding, with the
@@ -469,19 +505,21 @@ func parseT61String(bytes []byte) (ret string, err error) {
 		// All the 1-byte UTF-8 runes map 1-1 with Latin-1.
 		buf = utf8.AppendRune(buf, rune(v))
 	}
+
 	return string(buf), nil
 }
 
-// UTF8String
+// UTF8String.
 
 func parseUTF8String(bytes []byte) (ret string, err error) {
 	if !utf8.Valid(bytes) {
 		return "", errors.New("asn1: invalid UTF-8 string")
 	}
+
 	return string(bytes), nil
 }
 
-// BMPString
+// BMPString.
 
 func parseBMPString(bmpString []byte) (string, error) {
 	// BMPString uses the defunct UCS-2 16-bit character encoding, which
@@ -491,7 +529,6 @@ func parseBMPString(bmpString []byte) (string, error) {
 	// treat a UCS-2 encoded string as a UTF-16 encoded string, as long as
 	// we reject out the UTF-16 specific code points. This matches the
 	// BoringSSL behavior.
-
 	if len(bmpString)%2 != 0 {
 		return "", errors.New("invalid BMPString")
 	}
@@ -512,6 +549,7 @@ func parseBMPString(bmpString []byte) (string, error) {
 			(point >= 0xd800 && point <= 0xdfff) {
 			return "", errors.New("invalid BMPString")
 		}
+
 		s = append(s, point)
 		bmpString = bmpString[2:]
 	}
@@ -524,7 +562,7 @@ type RawValue struct {
 	Class, Tag int
 	IsCompound bool
 	Bytes      []byte
-	FullBytes  []byte // includes the tag and length
+	FullBytes  []byte // includes the tag and length.
 }
 
 // RawContent is used to signal that the undecoded, DER data needs to be
@@ -532,16 +570,17 @@ type RawValue struct {
 // this type. It's an error for any of the other fields to have this type.
 type RawContent []byte
 
-// Tagging
+// Tagging.
 
 func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset int, err error) {
 	offset = initOffset
 	// parseTagAndLength should not be called without at least a single
-	// byte to read. Thus this check is for robustness:
+	// byte to read. Thus this check is for robustness:.
 	if offset >= len(bytes) {
 		err = errors.New("asn1: internal error in parseTagAndLength")
 		return
 	}
+
 	b := bytes[offset]
 	offset++
 	ret.class = int(b >> 6)
@@ -549,7 +588,7 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 	ret.tag = int(b & 0x1f)
 
 	// If the bottom five bits are set, then the tag number is actually base 128
-	// encoded afterwards
+	// encoded afterwards.
 	if ret.tag == 0x1f {
 		ret.tag, offset, err = parseBase128Int(bytes, offset)
 		if err != nil {
@@ -561,12 +600,15 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 			return
 		}
 	}
+
 	if offset >= len(bytes) {
 		err = SyntaxError{"truncated tag or length"}
 		return
 	}
+
 	b = bytes[offset]
 	offset++
+
 	if b&0x80 == 0 {
 		// The length is encoded in the bottom 7 bits.
 		ret.length = int(b & 0x7f)
@@ -577,21 +619,27 @@ func parseTagAndLength(bytes []byte, initOffset int) (ret tagAndLength, offset i
 			err = SyntaxError{"indefinite length found (not DER)"}
 			return
 		}
+
 		ret.length = 0
+
 		for i := 0; i < numBytes; i++ {
 			if offset >= len(bytes) {
 				err = SyntaxError{"truncated tag or length"}
 				return
 			}
+
 			b = bytes[offset]
 			offset++
+
 			if ret.length >= 1<<23 {
 				// We can't shift ret.length up without
 				// overflowing.
 				err = StructuralError{"length too large"}
 				return
 			}
+
 			ret.length <<= 8
+
 			ret.length |= int(b)
 			if ret.length == 0 {
 				// DER requires that lengths be minimal.
@@ -619,12 +667,15 @@ func parseSequenceOf(bytes []byte, sliceType reflect.Type, elemType reflect.Type
 	// First we iterate over the input and count the number of elements,
 	// checking that the types are correct in each case.
 	numElements := 0
+
 	for offset := 0; offset < len(bytes); {
 		var t tagAndLength
+
 		t, offset, err = parseTagAndLength(bytes, offset)
 		if err != nil {
 			return
 		}
+
 		switch t.tag {
 		case TagIA5String, TagGeneralString, TagT61String, TagUTF8String, TagNumericString, TagBMPString:
 			// We pretend that various other string types are
@@ -640,53 +691,45 @@ func parseSequenceOf(bytes []byte, sliceType reflect.Type, elemType reflect.Type
 			err = StructuralError{"sequence tag mismatch"}
 			return
 		}
+
 		if invalidLength(offset, t.length, len(bytes)) {
 			err = SyntaxError{"truncated sequence"}
 			return
 		}
+
 		offset += t.length
 		numElements++
 	}
+
 	elemSize := uint64(elemType.Size())
+
 	safeCap := saferio.SliceCapWithSize(elemSize, uint64(numElements))
 	if safeCap < 0 {
 		err = SyntaxError{fmt.Sprintf("%s slice too big: %d elements of %d bytes", elemType.Kind(), numElements, elemSize)}
 		return
 	}
+
 	ret = reflect.MakeSlice(sliceType, 0, safeCap)
 	params := fieldParameters{}
 	offset := 0
+
 	for i := 0; i < numElements; i++ {
 		ret = reflect.Append(ret, reflect.Zero(elemType))
+
 		offset, err = parseField(ret.Index(i), bytes, offset, params, opts, depth)
 		if err != nil {
 			return
 		}
 	}
+
 	return
 }
-
-var (
-	bitStringType        = reflect.TypeFor[BitString]()
-	objectIdentifierType = reflect.TypeFor[ObjectIdentifier]()
-	enumeratedType       = reflect.TypeFor[Enumerated]()
-	flagType             = reflect.TypeFor[Flag]()
-	timeType             = reflect.TypeFor[time.Time]()
-	rawValueType         = reflect.TypeFor[RawValue]()
-	rawContentsType      = reflect.TypeFor[RawContent]()
-	bigIntType           = reflect.TypeFor[*big.Int]()
-)
 
 func invalidLength(offset, length, sliceLength int) bool {
 	return offset+length < offset || offset+length > sliceLength
 }
 
-const (
-	maxDecodeDepth     = 10000
-	maxDecodeDepthWasm = 5000 // See go.dev/issue/56498.
-)
-
-func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParameters, opts *unmarshalOpts, depth int) (offset int, err error) {
+func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParameters, opts *unmarshalOpts, depth int) (offset int, err error) { //nolint:gocyclo // One switch over the kinds of value.
 	depth++
 
 	if depth > maxDecodeDepth || runtime.GOARCH == "wasm" && depth > maxDecodeDepthWasm {
@@ -701,21 +744,26 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		if !setDefaultValue(v, params) {
 			err = SyntaxError{"sequence truncated"}
 		}
+
 		return
 	}
 
 	// Deal with the ANY type.
 	if ifaceType := fieldType; ifaceType.Kind() == reflect.Interface && ifaceType.NumMethod() == 0 {
 		var t tagAndLength
+
 		t, offset, err = parseTagAndLength(bytes, offset)
 		if err != nil {
 			return
 		}
+
 		if invalidLength(offset, t.length, len(bytes)) {
 			err = SyntaxError{"data truncated"}
 			return
 		}
+
 		var result any
+
 		if !t.isCompound && t.class == ClassUniversal {
 			innerBytes := bytes[offset : offset+t.length]
 			switch t.tag {
@@ -753,13 +801,17 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 				// If we don't know how to handle the type, we just leave Value as nil.
 			}
 		}
+
 		offset += t.length
+
 		if err != nil {
 			return
 		}
+
 		if result != nil {
 			v.Set(reflect.ValueOf(result))
 		}
+
 		return
 	}
 
@@ -778,29 +830,36 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		if params.application {
 			expectedClass = ClassApplication
 		}
+
 		if offset == len(bytes) {
 			err = StructuralError{"explicit tag has no child"}
 			return
 		}
+
 		if t.class == expectedClass && t.tag == *params.tag && (t.length == 0 || t.isCompound) {
 			if invalidLength(offset, t.length, len(bytes)) {
 				err = SyntaxError{"data truncated"}
 				return
 			}
+
 			explicitEnd = offset + t.length
-			if fieldType == rawValueType {
+
+			switch {
+			case fieldType == rawValueType:
 				// The inner element should not be parsed for RawValues.
-			} else if t.length > 0 {
+			case t.length > 0:
 				t, offset, err = parseTagAndLength(bytes, offset)
 				if err != nil {
 					return
 				}
-			} else {
+			default:
 				if fieldType != flagType {
 					err = StructuralError{"zero length explicit tag was not an asn1.Flag"}
 					return
 				}
+
 				v.SetBool(true)
+
 				return
 			}
 		} else {
@@ -811,6 +870,7 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 			} else {
 				err = StructuralError{"explicitly tagged member didn't match"}
 			}
+
 			return
 		}
 	}
@@ -837,8 +897,8 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 	}
 
 	// Special case for time: UTCTime and GeneralizedTime both map to the
-	// Go type time.Time. getUniversalType returns the tag for UTCTime when
-	// it sees a time.Time, so if we see a different time type on the wire,
+	// Go type [time.Time]. getUniversalType returns the tag for UTCTime when
+	// it sees a [time.Time], so if we see a different time type on the wire,
 	// or the field is tagged with a different type, we change the universal
 	// type to match.
 	if universalTag == TagUTCTime {
@@ -887,12 +947,15 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		} else {
 			err = StructuralError{fmt.Sprintf("tags don't match (%d vs %+v) %+v %s @%d", expectedTag, t, params, fieldType.Name(), offset)}
 		}
+
 		return
 	}
+
 	if invalidLength(offset, t.length, len(bytes)) {
 		err = SyntaxError{"data truncated"}
 		return
 	}
+
 	innerBytes := bytes[offset : offset+t.length]
 	offset += t.length
 
@@ -914,6 +977,7 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		err = StructuralError{"inner element extends past its explicit tag"}
 		return
 	}
+
 	if explicitEnd >= 0 && depth > 1 && offset < explicitEnd {
 		err = StructuralError{"inner element ends before its explicit tag"}
 		return
@@ -935,14 +999,18 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 			*v, err = parseUTCTime(innerBytes)
 			return
 		}
+
 		*v, err = parseGeneralizedTime(innerBytes)
+
 		return
 	case *Enumerated:
 		parsedInt, err1 := parseInt32(innerBytes, opts.allowBERIntegers)
 		if err1 == nil {
 			*v = Enumerated(parsedInt)
 		}
+
 		err = err1
+
 		return
 	case *Flag:
 		*v = true
@@ -952,16 +1020,21 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		if err1 == nil {
 			*v = parsedInt
 		}
+
 		err = err1
+
 		return
 	}
+
 	switch val := v; val.Kind() {
 	case reflect.Bool:
 		parsedBool, err1 := parseBool(innerBytes)
 		if err1 == nil {
 			val.SetBool(parsedBool)
 		}
+
 		err = err1
+
 		return
 	case reflect.Int, reflect.Int32, reflect.Int64:
 		if val.Type().Size() == 4 {
@@ -969,16 +1042,19 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 			if err1 == nil {
 				val.SetInt(int64(parsedInt))
 			}
+
 			err = err1
 		} else {
 			parsedInt, err1 := parseInt64(innerBytes, opts.allowBERIntegers)
 			if err1 == nil {
 				val.SetInt(parsedInt)
 			}
+
 			err = err1
 		}
+
 		return
-	// TODO(dfc) Add support for the remaining integer types
+	// TODO(dfc) Add support for the remaining integer types.
 	case reflect.Struct:
 		structType := fieldType
 
@@ -996,11 +1072,13 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		}
 
 		innerOffset := 0
+
 		for i := 0; i < structType.NumField(); i++ {
 			field := structType.Field(i)
 			if i == 0 && field.Type == rawContentsType {
 				continue
 			}
+
 			innerOffset, err = parseField(val.Field(i), innerBytes, innerOffset, parseFieldParameters(field.Tag.Get("asn1")), opts, depth)
 			if err != nil {
 				return
@@ -1015,16 +1093,21 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		if sliceType.Elem().Kind() == reflect.Uint8 {
 			val.Set(reflect.MakeSlice(sliceType, len(innerBytes), len(innerBytes)))
 			reflect.Copy(val, reflect.ValueOf(innerBytes))
+
 			return
 		}
+
 		newSlice, err1 := parseSequenceOf(innerBytes, sliceType, sliceType.Elem(), opts, depth)
 		if err1 == nil {
 			val.Set(newSlice)
 		}
+
 		err = err1
+
 		return
 	case reflect.String:
 		var v string
+
 		switch universalTag {
 		case TagPrintableString:
 			v, err = parsePrintableString(innerBytes)
@@ -1044,12 +1127,16 @@ func parseField(v reflect.Value, bytes []byte, initOffset int, params fieldParam
 		default:
 			err = SyntaxError{fmt.Sprintf("internal error: unknown string type %d", universalTag)}
 		}
+
 		if err == nil {
 			val.SetString(v)
 		}
+
 		return
 	}
+
 	err = StructuralError{"unsupported: " + v.Type().String()}
+
 	return
 }
 
@@ -1066,13 +1153,17 @@ func setDefaultValue(v reflect.Value, params fieldParameters) (ok bool) {
 	if !params.optional {
 		return
 	}
+
 	ok = true
+
 	if params.defaultValue == nil {
 		return
 	}
+
 	if canHaveDefaultValue(v.Kind()) {
 		v.SetInt(*params.defaultValue)
 	}
+
 	return
 }
 
@@ -1135,7 +1226,7 @@ func setDefaultValue(v reflect.Value, params fieldParameters) (ok bool) {
 //	numeric causes strings to be unmarshaled as ASN.1 NumericString values
 //	utf8    causes strings to be unmarshaled as ASN.1 UTF8String values
 //
-// When decoding an ASN.1 value with an IMPLICIT tag into a time.Time field,
+// When decoding an ASN.1 value with an IMPLICIT tag into a [time.Time] field,
 // Unmarshal will default to a UTCTime, which doesn't support time zones or
 // fractional seconds. To force usage of GeneralizedTime, use the following
 // tag:
@@ -1168,6 +1259,7 @@ func (e *invalidUnmarshalError) Error() string {
 	if e.Type.Kind() != reflect.Pointer {
 		return "asn1: Unmarshal recipient value is non-pointer " + e.Type.String()
 	}
+
 	return "asn1: Unmarshal recipient value is nil " + e.Type.String()
 }
 
@@ -1184,9 +1276,11 @@ func UnmarshalWithParams(b []byte, val any, params string, opts ...UnmarshalOpt)
 	if v.Kind() != reflect.Pointer || v.IsNil() {
 		return nil, &invalidUnmarshalError{reflect.TypeOf(val)}
 	}
+
 	offset, err := parseField(v.Elem(), b, 0, parseFieldParameters(params), o, 0)
 	if err != nil {
 		return nil, err
 	}
+
 	return b[offset:], nil
 }

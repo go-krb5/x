@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package asn1
 
 import (
@@ -39,18 +43,15 @@ func nestedSequences(n int) []byte {
 func wrapSequence(inner []byte) []byte {
 	l := len(inner)
 
-	var hdr []byte
+	hdr := []byte{0x30, byte(l)} //nolint:gosec // The long form replaces a greater length.
 
-	switch {
-	case l < 0x80:
-		hdr = []byte{0x30, byte(l)}
-	default:
+	if l >= 0x80 {
 		var lb []byte
 		for v := l; v > 0; v >>= 8 {
 			lb = append([]byte{byte(v)}, lb...)
 		}
 
-		hdr = append([]byte{0x30, 0x80 | byte(len(lb))}, lb...)
+		hdr = append([]byte{0x30, 0x80 | byte(len(lb))}, lb...) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	}
 
 	return append(hdr, inner...)

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+#
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+
+SPDX-PackageName = "go-krb5/x"
+SPDX-PackageSupplier = "The go-krb5 Authors"
+SPDX-PackageDownloadLocation = "https://github.com/go-krb5/x"
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+
+[[annotations]]
+path = [".renovaterc", "**/testdata/**", "go.sum"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The go-krb5 Authors"
+SPDX-License-Identifier = "Apache-2.0"

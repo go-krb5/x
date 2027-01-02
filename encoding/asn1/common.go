@@ -1,6 +1,8 @@
 // Copyright 2009 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
+//
+// SPDX-License-Identifier: BSD-3-Clause
 
 package asn1
 
@@ -16,37 +18,7 @@ import (
 //   the class type: the namespace of the tag
 //   the length of the object, in bytes
 
-// Here are some standard tags and classes
-
-// ASN.1 tags represent the type of the following object.
-const (
-	TagBoolean         = 1
-	TagInteger         = 2
-	TagBitString       = 3
-	TagOctetString     = 4
-	TagNull            = 5
-	TagOID             = 6
-	TagEnum            = 10
-	TagUTF8String      = 12
-	TagSequence        = 16
-	TagSet             = 17
-	TagNumericString   = 18
-	TagPrintableString = 19
-	TagT61String       = 20
-	TagIA5String       = 22
-	TagUTCTime         = 23
-	TagGeneralizedTime = 24
-	TagGeneralString   = 27
-	TagBMPString       = 30
-)
-
-// ASN.1 class types represent the namespace of the tag.
-const (
-	ClassUniversal       = 0
-	ClassApplication     = 1
-	ClassContextSpecific = 2
-	ClassPrivate         = 3
-)
+// Here are some standard tags and classes.
 
 type tagAndLength struct {
 	class, tag, length int
@@ -73,7 +45,7 @@ type tagAndLength struct {
 
 // fieldParameters is the parsed representation of tag string from a structure field.
 type fieldParameters struct {
-	optional     bool   // true iff the field is OPTIONAL
+	optional     bool   // true iff the field is OPTIONAL.
 	explicit     bool   // true iff an EXPLICIT tag is in use.
 	application  bool   // true iff an APPLICATION tag is in use.
 	private      bool   // true iff a PRIVATE tag is in use.
@@ -81,7 +53,7 @@ type fieldParameters struct {
 	tag          *int   // the EXPLICIT or IMPLICIT tag (maybe nil).
 	stringType   int    // the string tag to use when marshaling.
 	timeType     int    // the time tag to use when marshaling.
-	set          bool   // true iff this should be encoded as a SET
+	set          bool   // true iff this should be encoded as a SET.
 	omitEmpty    bool   // true iff this should be omitted if empty when marshaling.
 
 	// Invariants:
@@ -91,7 +63,7 @@ type fieldParameters struct {
 // Given a tag string with the format specified in the package comment,
 // parseFieldParameters will parse it into a fieldParameters structure,
 // ignoring unknown parts of the string.
-func parseFieldParameters(str string) (ret fieldParameters) {
+func parseFieldParameters(str string) (ret fieldParameters) { //nolint:gocyclo // One switch over the kinds of value.
 	var part string
 	for len(str) > 0 {
 		part, str, _ = strings.Cut(str, ",")
@@ -145,6 +117,7 @@ func parseFieldParameters(str string) (ret fieldParameters) {
 			ret.omitEmpty = true
 		}
 	}
+
 	return
 }
 
@@ -165,6 +138,7 @@ func getUniversalType(t reflect.Type) (matchAny bool, tagNumber int, isCompound,
 	case bigIntType:
 		return false, TagInteger, false, true
 	}
+
 	switch t.Kind() {
 	case reflect.Bool:
 		return false, TagBoolean, false, true
@@ -176,12 +150,15 @@ func getUniversalType(t reflect.Type) (matchAny bool, tagNumber int, isCompound,
 		if t.Elem().Kind() == reflect.Uint8 {
 			return false, TagOctetString, false, true
 		}
+
 		if strings.HasSuffix(t.Name(), "SET") {
 			return false, TagSet, true, true
 		}
+
 		return false, TagSequence, true, true
 	case reflect.String:
 		return false, TagPrintableString, false, true
 	}
+
 	return false, 0, false, false
 }

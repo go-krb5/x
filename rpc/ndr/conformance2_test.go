@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -32,6 +36,7 @@ func TestEnumTagOnNonIntegerIsRejected(t *testing.T) {
 	type bad struct {
 		A string `ndr:"enum"`
 	}
+
 	_, err := Marshal(&bad{A: "x"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "enum")
@@ -39,9 +44,11 @@ func TestEnumTagOnNonIntegerIsRejected(t *testing.T) {
 
 func TestEncodeBigEndian(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	enc.Endianness = binary.BigEndian
 	require.NoError(t, enc.Encode(&SimpleTest{A: 1, B: 2}))
+
 	b := buf.Bytes()
 
 	assert.Equal(t, byte(0x00), b[1], "endianness octet declares big-endian")
@@ -61,6 +68,7 @@ func TestEncodeDefaultsToLittleEndian(t *testing.T) {
 
 func TestEncodeRejectsUnsupportedEndianness(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	enc.Endianness = unsupportedByteOrder{}
 	err := enc.Encode(&SimpleTest{A: 1, B: 2})
@@ -124,11 +132,13 @@ func TestDecodeRejectsPipeWithinPipe(t *testing.T) {
 func TestPipeAsStructFieldStillWorks(t *testing.T) {
 	b, err := hex.DecodeString(TestHeader + testPipe)
 	require.NoError(t, err)
+
 	original := new(structWithPipe)
 	require.NoError(t, NewDecoder(bytes.NewReader(b)).Decode(original))
 
 	out, err := Marshal(original)
 	require.NoError(t, err)
+
 	decoded := new(structWithPipe)
 	require.NoError(t, NewDecoder(bytes.NewReader(out)).Decode(decoded))
 	assert.Equal(t, original, decoded)
@@ -136,30 +146,35 @@ func TestPipeAsStructFieldStillWorks(t *testing.T) {
 
 func TestEncodeDecodeMultipleTopLevelTypes(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	require.NoError(t, enc.Encode(&SimpleTest{A: 1, B: 2}))
 	require.NoError(t, enc.Encode(&StructWithConformantSlice{A: []uint32{3, 4, 5}}))
 	require.NoError(t, enc.Encode(&SimpleTest{A: 6, B: 7}))
+
 	b := buf.Bytes()
 
 	assert.Equal(t, "01100800cccccccc", hex.EncodeToString(b[:8]))
 
 	off := int(commonHeaderBytes)
-	var lens []int
+
 	for i := 0; i < 3; i++ {
 		require.Equal(t, 0, off%8, "private header %d must be 8-octet aligned", i+1)
 		objLen := int(binary.LittleEndian.Uint32(b[off : off+4]))
 		assert.Equal(t, 0, objLen%8, "object buffer length must be a multiple of 8")
-		lens = append(lens, objLen)
 		off += 8 + objLen
 	}
+
 	assert.Equal(t, len(b), off, "stream is exactly the three framed types")
 
 	dec := NewDecoder(bytes.NewReader(b))
+
 	var first SimpleTest
 	require.NoError(t, dec.Decode(&first))
+
 	var second StructWithConformantSlice
 	require.NoError(t, dec.Decode(&second))
+
 	var third SimpleTest
 	require.NoError(t, dec.Decode(&third))
 
@@ -170,12 +185,15 @@ func TestEncodeDecodeMultipleTopLevelTypes(t *testing.T) {
 
 func TestEncodeAppendsWithoutReEmitting(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	require.NoError(t, enc.Encode(&SimpleTest{A: 1, B: 2}))
+
 	first := append([]byte{}, buf.Bytes()...)
 	firstObjLen := binary.LittleEndian.Uint32(first[commonHeaderBytes : commonHeaderBytes+4])
 
 	require.NoError(t, enc.Encode(&SimpleTest{A: 3, B: 4}))
+
 	b := buf.Bytes()
 
 	assert.Equal(t, first, b[:len(first)], "the first type's octets must be unchanged")
@@ -188,34 +206,43 @@ func TestEncodeAppendsWithoutReEmitting(t *testing.T) {
 
 func TestReferentIdsUniqueAcrossStream(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	require.NoError(t, enc.Encode(&structWithTwoPointers{A: []uint32{1}, B: []uint32{2}}))
+
 	firstLen := buf.Len()
+
 	require.NoError(t, enc.Encode(&structWithTwoPointers{A: []uint32{3}, B: []uint32{4}}))
+
 	b := buf.Bytes()
 
 	seen := map[uint32]bool{}
 	for _, off := range []int{20, 24} {
 		seen[binary.LittleEndian.Uint32(b[off:off+4])] = true
 	}
+
 	second := firstLen + 8 + 4
 	for _, off := range []int{second, second + 4} {
 		id := binary.LittleEndian.Uint32(b[off : off+4])
 		assert.False(t, seen[id], "referent id %#x reused in the same stream", id)
 		seen[id] = true
 	}
+
 	assert.Len(t, seen, 4)
 }
 
 func TestEncoderBufferDoesNotGrowAcrossTypes(t *testing.T) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	for i := 0; i < 200; i++ {
 		require.NoError(t, enc.Encode(&SimpleTest{A: uint32(i), B: uint32(i)}))
 	}
+
 	assert.Less(t, enc.buf.Len(), 128, "the encoder must retain only the current type")
 
 	dec := NewDecoder(bytes.NewReader(buf.Bytes()))
+
 	for i := 0; i < 200; i++ {
 		var got SimpleTest
 		require.NoError(t, dec.Decode(&got), "type %d", i)
@@ -238,6 +265,7 @@ func TestEnumRejectsNegativeValue(t *testing.T) {
 
 	b, err := hex.DecodeString(TestHeader + "ffff")
 	require.NoError(t, err)
+
 	var got structWithSignedEnum
 	assert.Error(t, NewDecoder(bytes.NewReader(b)).Decode(&got))
 }
@@ -300,6 +328,7 @@ func (u unionWithPipeArm) SwitchFunc(tag any) string {
 	if tag.(uint32) == 2 {
 		return "V2"
 	}
+
 	return "V1"
 }
 

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 import (
@@ -13,6 +17,7 @@ import (
 
 func TestFileTime(t *testing.T) {
 	t.Parallel()
+
 	tt := time.Date(2007, 2, 22, 17, 0, 1, 638215500, time.UTC)
 	ft := GetFileTime(tt)
 	assert.Equal(t, tt.Unix(), ft.Unix(), "Unix epoch time not as expected")
@@ -42,10 +47,12 @@ func TestDecodeFileTime(t *testing.T) {
 		hexStr := TestNDRHeader + test.Hex
 		b, _ := hex.DecodeString(hexStr)
 		dec := ndr.NewDecoder(bytes.NewReader(b))
+
 		err := dec.Decode(a)
 		if err != nil {
 			t.Fatalf("test %d: %v", i+1, err)
 		}
+
 		assert.Equal(t, test.UnixNano, a.Time().UnixNano(), "Time value not as expected for test: %d", i+1)
 	}
 }
@@ -65,5 +72,3 @@ func TestFileTimeBeyond2262(t *testing.T) {
 	never := FileTime{LowDateTime: 0xffffffff, HighDateTime: 0x7fffffff}
 	assert.Equal(t, time.Date(30828, 9, 14, 2, 48, 5, 477580700, time.UTC), never.Time())
 }
-
-const TestNDRHeader = "01100800cccccccca00400000000000000000200"

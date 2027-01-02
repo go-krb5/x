@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -24,6 +28,7 @@ func FuzzDecode(f *testing.F) {
 		if err != nil {
 			f.Fatalf("bad seed %q: %v", s, err)
 		}
+
 		f.Add(b)
 	}
 

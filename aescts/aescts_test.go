@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package aescts
 
 import (
@@ -10,6 +14,7 @@ import (
 func TestAesCts_Encrypt_Decrypt(t *testing.T) {
 	iv := make([]byte, 16)
 	key, _ := hex.DecodeString("636869636b656e207465726979616b69")
+
 	var tests = []struct {
 		plain  string
 		cipher string
@@ -24,25 +29,31 @@ func TestAesCts_Encrypt_Decrypt(t *testing.T) {
 	}
 	for i, test := range tests {
 		m, _ := hex.DecodeString(test.plain)
-		niv, c, err := Encrypt(key, iv, m)
+
+		niv, c, err := Encrypt(key, iv, m) //nolint:gosec // The test uses fixed values.
 		if err != nil {
 			t.Errorf("Encryption failed for test %v: %v", i+1, err)
 		}
+
 		assert.Equal(t, test.cipher, hex.EncodeToString(c), "Encrypted result not as expected")
 		assert.Equal(t, test.nextIV, hex.EncodeToString(niv), "Next state IV not as expected")
 	}
+
 	for i, test := range tests {
 		b, _ := hex.DecodeString(test.cipher)
+
 		p, err := Decrypt(key, iv, b)
 		if err != nil {
 			t.Errorf("Decryption failed for test %v: %v", i+1, err)
 		}
+
 		assert.Equal(t, test.plain, hex.EncodeToString(p), "Decrypted result not as expected")
 	}
 }
 
 func TestAesCts_RoundTrip_NonZeroIV(t *testing.T) {
 	key, _ := hex.DecodeString("636869636b656e207465726979616b69")
+
 	iv := make([]byte, 16)
 	for i := range iv {
 		iv[i] = 0xAA
@@ -54,7 +65,7 @@ func TestAesCts_RoundTrip_NonZeroIV(t *testing.T) {
 			p[i] = byte(i + 1)
 		}
 
-		_, c, err := Encrypt(key, iv, p)
+		_, c, err := Encrypt(key, iv, p) //nolint:gosec // The test uses fixed values.
 		assert.NoError(t, err, "encrypt length %d", n)
 
 		d, err := Decrypt(key, iv, c)
@@ -76,7 +87,7 @@ func TestAesCts_InvalidInput(t *testing.T) {
 	}
 
 	for _, n := range []int{0, 1, 15} {
-		_, _, err := Encrypt(key, iv, make([]byte, n))
+		_, _, err := Encrypt(key, iv, make([]byte, n)) //nolint:gosec // The test uses fixed values.
 		assert.Error(t, err, "plaintext length %d", n)
 	}
 }
@@ -84,10 +95,11 @@ func TestAesCts_InvalidInput(t *testing.T) {
 func TestAesCts_SingleBlockNextIVIsNotCiphertext(t *testing.T) {
 	key, _ := hex.DecodeString("636869636b656e207465726979616b69")
 
-	niv, c, err := Encrypt(key, make([]byte, 16), make([]byte, 16))
+	niv, c, err := Encrypt(key, make([]byte, 16), make([]byte, 16)) //nolint:gosec // The test uses fixed values.
 	assert.NoError(t, err)
 
 	want := hex.EncodeToString(niv)
 	c[0] ^= 0xff
+
 	assert.Equal(t, want, hex.EncodeToString(niv), "modifying the ciphertext must not modify the next iv")
 }

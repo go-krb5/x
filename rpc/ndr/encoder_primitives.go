@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -10,6 +14,7 @@ func (enc *Encoder) writeBool(b bool) error {
 	if b {
 		return enc.writeUint8(1)
 	}
+
 	return enc.writeUint8(0)
 }
 
@@ -21,6 +26,7 @@ func (enc *Encoder) writeUint16(i uint16) error {
 	enc.ensureAlignment(SizeUint16)
 	b := make([]byte, SizeUint16)
 	enc.ch.Endianness.PutUint16(b, i)
+
 	return enc.writeBytes(b)
 }
 
@@ -28,6 +34,7 @@ func (enc *Encoder) writeUint32(i uint32) error {
 	enc.ensureAlignment(SizeUint32)
 	b := make([]byte, SizeUint32)
 	enc.ch.Endianness.PutUint32(b, i)
+
 	return enc.writeBytes(b)
 }
 
@@ -35,24 +42,25 @@ func (enc *Encoder) writeUint64(i uint64) error {
 	enc.ensureAlignment(SizeUint64)
 	b := make([]byte, SizeUint64)
 	enc.ch.Endianness.PutUint64(b, i)
+
 	return enc.writeBytes(b)
 }
 
 func (enc *Encoder) writeInt8(i int8) error {
 	enc.ensureAlignment(SizeUint8)
-	return enc.writeUint8(uint8(i))
+	return enc.writeUint8(uint8(i)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 }
 
 func (enc *Encoder) writeInt16(i int16) error {
-	return enc.writeUint16(uint16(i))
+	return enc.writeUint16(uint16(i)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 }
 
 func (enc *Encoder) writeInt32(i int32) error {
-	return enc.writeUint32(uint32(i))
+	return enc.writeUint32(uint32(i)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 }
 
 func (enc *Encoder) writeInt64(i int64) error {
-	return enc.writeUint64(uint64(i))
+	return enc.writeUint64(uint64(i)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 }
 
 func (enc *Encoder) writeFloat32(f float32) error {
@@ -72,12 +80,14 @@ func (enc *Encoder) ensureAlignment(n int) {
 
 func (enc *Encoder) writeEnum(v reflect.Value) error {
 	var i int64
+
 	switch v.Kind() {
 	case reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		u := v.Uint()
 		if u > math.MaxInt16 {
 			return fmt.Errorf("enum value %d does not fit in the 2 octets NDR uses for an enumerated type", u)
 		}
+
 		i = int64(u)
 	case reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		i = v.Int()
@@ -88,5 +98,6 @@ func (enc *Encoder) writeEnum(v reflect.Value) error {
 	default:
 		return fmt.Errorf("the enum tag requires an integer field but %s is a %s", v.Type(), v.Kind())
 	}
-	return enc.writeInt16(int16(i))
+
+	return enc.writeInt16(int16(i)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 }

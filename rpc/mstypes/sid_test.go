@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 import (
@@ -38,12 +42,13 @@ func Test_RPCSIDDecode(t *testing.T) {
 		hexStr := TestNDRHeader + "01020304" + test.Hex
 		b, _ := hex.DecodeString(hexStr)
 		dec := ndr.NewDecoder(bytes.NewReader(b))
+
 		err := dec.Decode(a)
 		if err != nil {
 			t.Fatalf("test %d: %v", i+1, err)
 		}
-		assert.Equal(t, test.SID, a.SID.String(), "SID not as expected for test %d", i+1)
 
+		assert.Equal(t, test.SID, a.SID.String(), "SID not as expected for test %d", i+1)
 	}
 }
 

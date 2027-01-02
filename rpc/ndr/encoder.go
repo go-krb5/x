@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -6,11 +10,6 @@ import (
 	"fmt"
 	"io"
 	"reflect"
-)
-
-const (
-	topLevelReferent  uint32 = 0x00020000
-	referentIncrement uint32 = 4
 )
 
 // Encoder marshals a Go struct representation into an NDR byte stream. It is the
@@ -23,14 +22,14 @@ type Encoder struct {
 	// default when this is nil, or binary.BigEndian.
 	Endianness binary.ByteOrder
 
-	w             io.Writer     // destination of the encoded data
-	buf           *bytes.Buffer // assembles the whole stream so alignment is relative to byte 0
-	ch            CommonHeader  // NDR common header (provides endianness)
-	conformantMax []uint32      // conformant max values hoisted to the beginning of the structure
-	referent      uint32        // last referent id allocated for a non-NULL pointer
-	base          int           // octets already written to w; alignment is relative to base+buf.Len()
-	started       bool          // whether the stream's common header has been written
-	err           error         // terminal error of a write that left a partial type in the stream
+	w             io.Writer     // destination of the encoded data.
+	buf           *bytes.Buffer // assembles the whole stream so alignment is relative to byte 0.
+	ch            CommonHeader  // NDR common header (provides endianness).
+	conformantMax []uint32      // conformant max values hoisted to the beginning of the structure.
+	referent      uint32        // last referent id allocated for a non-NULL pointer.
+	base          int           // octets already written to w; alignment is relative to base+buf.Len().
+	started       bool          // whether the stream's common header has been written.
+	err           error         // terminal error of a write that left a partial type in the stream.
 }
 
 func (enc *Encoder) nextReferent() uint32 {
@@ -40,6 +39,7 @@ func (enc *Encoder) nextReferent() uint32 {
 
 func (enc *Encoder) setEndianness() error {
 	var order binary.ByteOrder
+
 	switch enc.Endianness {
 	case nil, binary.ByteOrder(binary.LittleEndian):
 		order = binary.LittleEndian
@@ -54,7 +54,9 @@ func (enc *Encoder) setEndianness() error {
 		return Errorf("endianness %v differs from the %v already declared by this stream's common header; use a new"+
 			" Encoder for a stream in a different byte order", order, enc.ch.Endianness)
 	}
+
 	enc.ch.Endianness = order
+
 	return nil
 }
 
@@ -72,10 +74,12 @@ func NewEncoder(w io.Writer) *Encoder {
 // Marshal returns the NDR encoding of s.
 func Marshal(s any) ([]byte, error) {
 	var buf bytes.Buffer
+
 	enc := NewEncoder(&buf)
 	if err := enc.Encode(s); err != nil {
 		return nil, err
 	}
+
 	return buf.Bytes(), nil
 }
 
@@ -90,9 +94,11 @@ func (enc *Encoder) Encode(s any) error {
 	if enc.err != nil {
 		return enc.err
 	}
+
 	if err := enc.setEndianness(); err != nil {
 		return err
 	}
+
 	if v := getReflectValue(s); v.IsValid() {
 		if err := checkPipeUsage(v.Type(), reflect.StructTag("")); err != nil {
 			return Errorf("%v", err)
@@ -102,6 +108,7 @@ func (enc *Encoder) Encode(s any) error {
 	// NDR alignment is relative to the start of the octet stream, which is
 	// tracked by base rather than by retaining every type already written.
 	enc.buf.Reset()
+
 	if !enc.started {
 		if err := enc.writeCommonHeader(); err != nil {
 			return err
@@ -115,6 +122,7 @@ func (enc *Encoder) Encode(s any) error {
 	// object buffer length is not known until the body has been written, so a
 	// placeholder is emitted and backfilled.
 	enc.ensureAlignment(8)
+
 	ph := enc.buf.Len()
 	if err := enc.writePrivateHeader(0); err != nil {
 		return err
@@ -134,12 +142,14 @@ func (enc *Encoder) Encode(s any) error {
 	// padding so the stream actually contains objLen body bytes, then backfill
 	// the length into this type's private header.
 	bodyLen := enc.buf.Len() - ph - 8
+
 	objLen := roundUpToMultiple(bodyLen, 8)
 	if pad := objLen - bodyLen; pad > 0 {
 		enc.buf.Write(make([]byte, pad))
 	}
+
 	out := enc.buf.Bytes()
-	enc.ch.Endianness.PutUint32(out[ph:ph+4], uint32(objLen))
+	enc.ch.Endianness.PutUint32(out[ph:ph+4], uint32(objLen)) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 
 	n, err := enc.w.Write(out)
 	enc.base += n
@@ -148,6 +158,7 @@ func (enc *Encoder) Encode(s any) error {
 	if n > 0 {
 		enc.started = true
 	}
+
 	if n < len(out) {
 		if err == nil {
 			err = io.ErrShortWrite
@@ -166,6 +177,7 @@ func roundUpToMultiple(n, m int) int {
 	if r := n % m; r != 0 {
 		return n + (m - r)
 	}
+
 	return n
 }
 
@@ -176,20 +188,25 @@ func (enc *Encoder) process(s any, tag reflect.StructTag) error {
 	// align again. http://pubs.opengroup.org/onlinepubs/9629399/chap14.htm#tagfcjh_37
 	v := getReflectValue(s)
 	structure := v.Kind() == reflect.Struct
+
 	if err := enc.scanConformantArrays(s, tag); err != nil {
 		return err
 	}
+
 	if structure {
 		enc.ensureAlignment(typeAlignment(v.Type(), tag))
 	}
 	// Recursively write the struct fields, collecting any deferred referents.
-	var localDef []deferedPtr
-	var err error
+	var (
+		localDef []deferedPtr
+		err      error
+	)
 	if structure {
 		err = enc.fillStruct(v, &localDef)
 	} else {
 		err = enc.fill(s, tag, &localDef)
 	}
+
 	if err != nil {
 		return Errorf("could not encode: %v", err)
 	}
@@ -199,6 +216,7 @@ func (enc *Encoder) process(s any, tag reflect.StructTag) error {
 			return fmt.Errorf("could not encode deferred referent: %v", err)
 		}
 	}
+
 	return nil
 }
 
@@ -206,11 +224,13 @@ func (enc *Encoder) scanConformantArrays(s any, tag reflect.StructTag) error {
 	if err := enc.conformantScan(s, tag); err != nil {
 		return fmt.Errorf("failed to scan for embedded conformant arrays: %v", err)
 	}
+
 	for i := range enc.conformantMax {
 		if err := enc.writeUint32(enc.conformantMax[i]); err != nil {
 			return fmt.Errorf("could not write preceding conformant max count index %d: %v", i, err)
 		}
 	}
+
 	return nil
 }
 
@@ -219,12 +239,14 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 	if ndrTag.HasValue(TagPointer) {
 		return nil
 	}
+
 	v := getReflectValue(s)
 	switch v.Kind() {
 	case reflect.Struct:
 		if err := checkConformantPlacement(v); err != nil {
 			return err
 		}
+
 		for i := 0; i < v.NumField(); i++ {
 			if err := enc.conformantScan(v.Field(i), v.Type().Field(i).Tag); err != nil {
 				return err
@@ -234,21 +256,25 @@ func (enc *Encoder) conformantScan(s any, tag reflect.StructTag) error {
 		if !ndrTag.HasValue(TagConformant) {
 			break
 		}
-		enc.conformantMax = append(enc.conformantMax, uint32(stringUTF16Len(v.String(), ndrTag.HasValue(TagNullTerminated))))
+
+		enc.conformantMax = append(enc.conformantMax, uint32(stringUTF16Len(v.String(), ndrTag.HasValue(TagNullTerminated)))) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	case reflect.Slice:
 		if !ndrTag.HasValue(TagConformant) {
 			break
 		}
+
 		d, t := sliceDimensions(v.Type())
+
 		dims := sliceDimLengths(v, d)
 		for i := 0; i < d; i++ {
-			enc.conformantMax = append(enc.conformantMax, uint32(dims[i]))
+			enc.conformantMax = append(enc.conformantMax, uint32(dims[i])) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		}
 		// For string arrays there is a common max for the strings within the array.
 		if t.Kind() == reflect.String {
-			enc.conformantMax = append(enc.conformantMax, uint32(maxStringUTF16Len(v, ndrTag.HasValue(TagNullTerminated))))
+			enc.conformantMax = append(enc.conformantMax, uint32(maxStringUTF16Len(v, ndrTag.HasValue(TagNullTerminated)))) //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		}
 	}
+
 	return nil
 }
 
@@ -258,14 +284,16 @@ func (enc *Encoder) skipConformantMax(s any, tag reflect.StructTag) error {
 			return err
 		}
 	}
+
 	return nil
 }
 
 func isNilable(k reflect.Kind) bool {
 	switch k {
-	case reflect.Ptr, reflect.Slice, reflect.Map, reflect.Interface, reflect.Chan, reflect.Func:
+	case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface, reflect.Chan, reflect.Func:
 		return true
 	}
+
 	return false
 }
 
@@ -273,23 +301,28 @@ func (enc *Encoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
 		ndrTag.delete(TagPointer)
+
 		if isNilable(v.Kind()) && v.IsNil() {
 			if err := enc.writeUint32(0); err != nil {
 				return true, fmt.Errorf("could not write nil pointer: %v", err)
 			}
+
 			return true, nil
 		}
+
 		if err := enc.writeUint32(enc.nextReferent()); err != nil {
 			return true, fmt.Errorf("could not write pointer referent: %v", err)
 		}
 		// Add the referent to the deferred items written at the end of the structure.
 		*def = append(*def, deferedPtr{v, ndrTag.StructTag()})
+
 		return true, nil
 	}
+
 	return false, nil
 }
 
-func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) error {
+func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) error { //nolint:gocyclo // One switch over the kinds of value.
 	v := getReflectValue(s)
 
 	// Pointer so defer writing the referent.
@@ -297,6 +330,7 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	if err != nil {
 		return fmt.Errorf("could not process pointer field: %v", err)
 	}
+
 	if ptr {
 		return nil
 	}
@@ -317,15 +351,15 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Uint8:
-		if err := enc.writeUint8(uint8(v.Uint())); err != nil {
+		if err := enc.writeUint8(uint8(v.Uint())); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Uint16:
-		if err := enc.writeUint16(uint16(v.Uint())); err != nil {
+		if err := enc.writeUint16(uint16(v.Uint())); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Uint32:
-		if err := enc.writeUint32(uint32(v.Uint())); err != nil {
+		if err := enc.writeUint32(uint32(v.Uint())); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Uint64:
@@ -333,15 +367,15 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Int8:
-		if err := enc.writeInt8(int8(v.Int())); err != nil {
+		if err := enc.writeInt8(int8(v.Int())); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Int16:
-		if err := enc.writeInt16(int16(v.Int())); err != nil {
+		if err := enc.writeInt16(int16(v.Int())); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Int32:
-		if err := enc.writeInt32(int32(v.Int())); err != nil {
+		if err := enc.writeInt32(int32(v.Int())); err != nil { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 			return fmt.Errorf("could not write %s: %v", v.Type().Name(), err)
 		}
 	case reflect.Int64:
@@ -352,7 +386,7 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		ndrTag := parseTags(tag)
 		conformant := ndrTag.HasValue(TagConformant)
 		nullTerminated := ndrTag.HasValue(TagNullTerminated)
-		// strings are always varying so this is assumed without an explicit tag
+		// strings are always varying so this is assumed without an explicit tag.
 		if conformant {
 			if err := enc.writeConformantVaryingString(v.String(), nullTerminated); err != nil {
 				return fmt.Errorf("could not write conformant varying string: %v", err)
@@ -376,21 +410,26 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		}
 	case reflect.Slice:
 		if v.Type().Implements(reflect.TypeOf(new(RawBytes)).Elem()) && v.Type().Elem().Kind() == reflect.Uint8 {
-			// field is for rawbytes
+			// field is for rawbytes.
 			if err := enc.writeRawBytes(v, tag); err != nil {
 				return fmt.Errorf("could not write raw bytes struct field: %v", err)
 			}
+
 			break
 		}
+
 		ndrTag := parseTags(tag)
 		conformant := ndrTag.HasValue(TagConformant)
+
 		varying := ndrTag.HasValue(TagVarying)
 		if ndrTag.HasValue(TagPipe) {
 			if err := enc.writePipe(v, tag); err != nil {
 				return err
 			}
+
 			break
 		}
+
 		d, t := sliceDimensions(v.Type())
 		// NDR arrays are rectangular: every sub-slice of a dimension has the
 		// same length. The write paths derive the dimensions from element 0 and
@@ -398,24 +437,27 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 		if err := checkRectangular(v, d); err != nil {
 			return err
 		}
+
 		if t.Kind() == reflect.String && !ndrTag.HasValue(subStringArrayValue) {
-			// String array
+			// String array.
 			if err := enc.writeStringsArray(v, tag, localDef); err != nil {
 				return err
 			}
+
 			break
 		}
-		// varying is assumed as fixed arrays use the Go array type rather than slice
-		if conformant && varying {
+		// varying is assumed as fixed arrays use the Go array type rather than slice.
+		switch {
+		case conformant && varying:
 			if err := enc.writeConformantVaryingArray(v, tag, localDef); err != nil {
 				return err
 			}
-		} else if !conformant && varying {
+		case varying:
 			if err := enc.writeVaryingArray(v, tag, localDef); err != nil {
 				return err
 			}
-		} else {
-			// default to conformant and not varying
+		default:
+			// default to conformant and not varying.
 			if err := enc.writeConformantArray(v, tag, localDef); err != nil {
 				return err
 			}
@@ -423,6 +465,7 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	default:
 		return fmt.Errorf("unsupported type")
 	}
+
 	return nil
 }
 
@@ -431,21 +474,25 @@ func (enc *Encoder) writeBytes(b []byte) error {
 	if err != nil {
 		return fmt.Errorf("error writing bytes to stream: %v", err)
 	}
+
 	return nil
 }
 
-func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
+func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { //nolint:gocyclo // One switch over the kinds of value.
 	var err error
 	// In case the struct is a union, track the discriminant and the selected field.
-	var unionTag reflect.Value
-	var unionField string
-	var unionSelected bool
+	var (
+		unionTag      reflect.Value
+		unionField    string
+		unionSelected bool
+	)
+
 	for i := 0; i < v.NumField(); i++ {
 		fieldName := v.Type().Field(i).Name
 		structTag := v.Type().Field(i).Tag
 		ndrTag := parseTags(structTag)
 
-		// Union handling
+		// Union handling.
 		if !unionTag.IsValid() {
 			// Is this field the union discriminant tag?
 			unionTag, err = enc.isUnion(v.Field(i), structTag)
@@ -460,8 +507,10 @@ func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
 					return fmt.Errorf("could not determine selected union value field for %s with discriminant"+
 						" tag %v: %v", v.Type().Name(), unionTag, err)
 				}
+
 				unionSelected = true
 			}
+
 			if ndrTag.HasValue(TagUnionField) && fieldName != unionField {
 				// Is a union and this field has not been selected so will
 				// skip it. Its hoisted conformant max counts were still
@@ -470,21 +519,24 @@ func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
 				if err := enc.skipConformantMax(v.Field(i), structTag); err != nil {
 					return fmt.Errorf("could not skip unselected union field %s: %v", fieldName, err)
 				}
+
 				continue
 			}
 		}
 
 		if v.Field(i).Type().Implements(reflect.TypeOf(new(RawBytes)).Elem()) &&
 			v.Field(i).Type().Kind() == reflect.Slice && v.Field(i).Type().Elem().Kind() == reflect.Uint8 {
-			// field is for rawbytes
+			// field is for rawbytes.
 			structTag, err = addSizeToTag(v, v.Field(i), structTag)
 			if err != nil {
 				return fmt.Errorf("could not get rawbytes field size: %v", err)
 			}
+
 			ptr, err := enc.isPointer(v.Field(i), structTag, localDef)
 			if err != nil {
 				return fmt.Errorf("could not process struct field: %v", err)
 			}
+
 			if !ptr {
 				if err := enc.writeRawBytes(v.Field(i), structTag); err != nil {
 					return fmt.Errorf("could not write raw bytes struct field: %v", err)
@@ -496,5 +548,6 @@ func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error {
 			}
 		}
 	}
+
 	return nil
 }

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -17,19 +21,12 @@ type Union interface {
 	SwitchFunc(t interface{}) string
 }
 
-// Union related constants such as struct tag values
-const (
-	unionSelectionFuncName = "SwitchFunc"
-	TagEncapsulated        = "encapsulated"
-	TagUnionTag            = "unionTag"
-	TagUnionField          = "unionField"
-)
-
 func (dec *Decoder) isUnion(field reflect.Value, tag reflect.StructTag) (r reflect.Value, err error) {
 	ndrTag := parseTags(tag)
 	if !ndrTag.HasValue(TagUnionTag) {
 		return
 	}
+
 	r = field
 	// For a non-encapsulated union, the discriminant is marshalled into the transmitted data stream twice: once as the
 	// field or parameter, which is referenced by the switch_is construct, in the procedure argument list; and once as
@@ -41,6 +38,7 @@ func (dec *Decoder) isUnion(field reflect.Value, tag reflect.StructTag) (r refle
 			return r, fmt.Errorf("could not read union discriminant: %v", err)
 		}
 	}
+
 	return
 }
 
@@ -48,6 +46,7 @@ func discriminantTag(ndrTag tags) reflect.StructTag {
 	if ndrTag.HasValue(TagEnum) {
 		return reflect.StructTag(`ndr:"enum"`)
 	}
+
 	return ""
 }
 
@@ -55,28 +54,34 @@ func unionSelectedField(union, discriminant reflect.Value) (string, error) {
 	if !union.Type().Implements(reflect.TypeOf(new(Union)).Elem()) {
 		return "", errors.New("struct does not implement union interface")
 	}
+
 	args := []reflect.Value{discriminant}
 	// Call the SelectFunc of the union struct to find the name of the field to fill with the value selected.
 	sf := union.MethodByName(unionSelectionFuncName)
 	if !sf.IsValid() {
 		return "", fmt.Errorf("could not find a selection function called %s in the unions struct representation", unionSelectionFuncName)
 	}
+
 	f := sf.Call(args)
 	if f[0].Kind() != reflect.String {
 		return "", fmt.Errorf("the union select function did not return a string for the name of the field to fill")
 	}
+
 	name := f[0].String()
 	if name == "" {
 		// An arm with no member, such as a [default] arm declared as an empty statement.
 		return "", nil
 	}
+
 	field, ok := union.Type().FieldByName(name)
 	if ok {
 		ndrTag := parseTags(field.Tag)
 		ok = ndrTag.HasValue(TagUnionField)
 	}
+
 	if !ok {
 		return "", fmt.Errorf("the union select function returned %q, which is not a union field of %s", name, union.Type())
 	}
+
 	return name, nil
 }

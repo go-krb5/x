@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package dns
 
 import (
@@ -13,11 +17,13 @@ func TestResolveKDC(t *testing.T) {
 	if os.Getenv("INTEGRATION") != "1" {
 		t.Skip("Skipping integration test.")
 	}
+
 	for i := 0; i < 100; i++ {
 		count, res, err := OrderedSRV("kerberos", "tcp", "test.gokrb5")
 		if err != nil {
 			t.Errorf("error resolving SRV DNS records: %v", err)
 		}
+
 		expected := []string{
 			"kdc.test.gokrb5:88",
 			"kdc1a.test.gokrb5:88",
@@ -27,8 +33,10 @@ func TestResolveKDC(t *testing.T) {
 		}
 		assert.Equal(t, len(expected), count, "Number of SRV records not as expected: %v", res)
 		assert.Equal(t, count, len(res), "Map size does not match: %v", res)
+
 		for _, s := range expected {
 			var found bool
+
 			for _, v := range res {
 				srvStr := strings.TrimRight(v.Target, ".") + ":" + strconv.Itoa(int(v.Port))
 				if s == srvStr {
@@ -36,6 +44,7 @@ func TestResolveKDC(t *testing.T) {
 					break
 				}
 			}
+
 			assert.True(t, found, "Record %s not found in results", s)
 		}
 	}

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package mstypes
 
 // RPCUnicodeString implements https://msdn.microsoft.com/en-us/library/cc230365.aspx
@@ -7,7 +11,7 @@ type RPCUnicodeString struct {
 	Value         string `ndr:"pointer,conformant,varying"`
 }
 
-// String returns the RPCUnicodeString string value
+// String returns the RPCUnicodeString string value.
 func (r *RPCUnicodeString) String() string {
 	return r.Value
 }

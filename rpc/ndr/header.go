@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package ndr
 
 import (
@@ -26,19 +30,6 @@ Private Header - https://msdn.microsoft.com/en-us/library/cc243919.aspx
 - Second 4 bytes - Filler: MUST be set to 0 (zero) during marshaling, and SHOULD be ignored during unmarshaling.
 */
 
-const (
-	protocolVersion   uint8  = 1
-	commonHeaderBytes uint16 = 8
-	bigEndian                = 0
-	littleEndian             = 1
-	ascii             uint8  = 0
-	ebcdic            uint8  = 1
-	ieee              uint8  = 0
-	vax               uint8  = 1
-	cray              uint8  = 2
-	ibm               uint8  = 3
-)
-
 // CommonHeader implements the NDR common header: https://msdn.microsoft.com/en-us/library/cc243889.aspx
 type CommonHeader struct {
 	Version             uint8
@@ -56,11 +47,12 @@ type PrivateHeader struct {
 }
 
 func (dec *Decoder) readCommonHeader() error {
-	// Version
+	// Version.
 	vb, err := dec.readUint8()
 	if err != nil {
 		return Malformed{EText: "could not read first byte of common header for version"}
 	}
+
 	dec.ch.Version = vb
 	if dec.ch.Version != protocolVersion {
 		return Malformed{EText: fmt.Sprintf("byte stream does not indicate a RPC Type serialization of version %v", protocolVersion)}
@@ -73,11 +65,13 @@ func (dec *Decoder) readCommonHeader() error {
 	if err != nil {
 		return Malformed{EText: "could not read second byte of common header for endianness"}
 	}
+
 	dec.ch.CharacterEncoding = eb & 0xF
 	if dec.ch.CharacterEncoding != ascii {
 		return Malformed{EText: fmt.Sprintf("common header does not indicate the ASCII character encoding required by"+
 			" type serialization v1: %#02x", eb)}
 	}
+
 	switch endian := eb >> 4 & 0xF; endian {
 	case littleEndian:
 		dec.ch.Endianness = binary.LittleEndian
@@ -86,7 +80,7 @@ func (dec *Decoder) readCommonHeader() error {
 	default:
 		return Malformed{EText: fmt.Sprintf("common header does not indicate a valid endianness: %#02x", eb)}
 	}
-	// Common header length
+	// Common header length.
 	lb, err := dec.readBytes(2)
 	if err != nil {
 		return Malformed{EText: fmt.Sprintf("could not read common header length: %v", err)}
@@ -96,11 +90,12 @@ func (dec *Decoder) readCommonHeader() error {
 	if dec.ch.HeaderLength != commonHeaderBytes {
 		return Malformed{EText: "common header does not indicate a valid length"}
 	}
-	// Filler bytes
+	// Filler bytes.
 	dec.ch.Filler, err = dec.readBytes(4)
 	if err != nil {
 		return Malformed{EText: fmt.Sprintf("could not read common header filler: %v", err)}
 	}
+
 	return nil
 }
 
@@ -110,14 +105,16 @@ func (dec *Decoder) readPrivateHeader() error {
 	if err != nil {
 		return Malformed{EText: "could not read private header object buffer length"}
 	}
+
 	dec.ph.ObjectBufferLength = dec.ch.Endianness.Uint32(ob)
 	if dec.ph.ObjectBufferLength%8 != 0 {
 		return Malformed{EText: "object buffer length not a multiple of 8"}
 	}
-	// Filler bytes
+	// Filler bytes.
 	dec.ph.Filler, err = dec.readBytes(4)
 	if err != nil {
 		return Malformed{EText: fmt.Sprintf("could not read private header filler: %v", err)}
 	}
+
 	return nil
 }

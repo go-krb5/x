@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 The go-krb5 Authors
+//
+// SPDX-License-Identifier: Apache-2.0
+
 package identity
 
 import (
@@ -6,6 +10,7 @@ import (
 	"time"
 )
 
+// Identity is a user and what is known about them.
 type Identity interface {
 	UserName() string
 	SetUserName(s string)
@@ -33,16 +38,20 @@ type Identity interface {
 	Unmarshal([]byte) error
 }
 
+// AddToHTTPRequestContext returns the request with the identity in its context.
 func AddToHTTPRequestContext(id Identity, r *http.Request) *http.Request {
 	ctx := r.Context()
 	ctx = context.WithValue(ctx, CTXKey, id)
+
 	return r.WithContext(ctx)
 }
 
+// FromHTTPRequestContext returns the identity in the context of the request, or nil if there is none.
 func FromHTTPRequestContext(r *http.Request) Identity {
 	ctx := r.Context()
 	if id, ok := ctx.Value(CTXKey).(Identity); ok {
 		return id
 	}
+
 	return nil
 }
