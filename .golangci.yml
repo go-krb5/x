@@ -51,6 +51,14 @@ linters:
   exclusions:
     generated: lax
     rules:
+      # The files copied from the Go standard library, which are kept comparable with it.
+      - linters:
+          - gocritic
+          - godoclint
+          - godot
+          - gosec
+          - wsl_v5
+        path: ^edwards25519/((edwards25519|scalar|scalarmult|tables)|internal/field/(fe|fe_amd64_noasm|fe_generic))\.go$
       - linters:
           - godoclint
         path: _test\.go$

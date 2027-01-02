@@ -1,0 +1,30 @@
+section,qualifier,summary,status,reason
+1,INFO,Introduction: the two curves and their advantages.,N/A,It is an introduction.
+2,MUST,Requirements Language: the meaning of the word MUST.,N/A,It only refers to RFC 2119.
+2,RECOMMENDED,Requirements Language: the meaning of the word RECOMMENDED.,N/A,It only refers to RFC 2119.
+2,SHOULD,Requirements Language: the meaning of the word SHOULD.,N/A,It only refers to RFC 2119.
+2,MAY,Requirements Language: the meaning of the word MAY.,N/A,It only refers to RFC 2119.
+3,INFO,Notation: the symbols that are used.,N/A,It is about the notation of the document.
+4,INFO,Recommended Curves.,N/A,It is an introduction to the sections below it.
+4.1,INFO,"Curve25519: the parameters of curve25519 and edwards25519, and the maps between them.",,
+4.2,INFO,Curve448: the parameters of curve448 and edwards448.,N/A,The library only has the curve edwards25519.
+5,MUST,"The X25519 and X448 Functions: the highest bit of a coordinate is masked, and a non-canonical value is accepted.",,
+5,SHOULD,The X25519 and X448 Functions: the conditional swap takes constant time.,,
+5,INFO,The X25519 and X448 Functions: the scalar multiplication on the Montgomery curve.,N/A,The library does not have X25519. Use crypto/ecdh.
+5.1,INFO,"Side-Channel Considerations: no memory access, jump or instruction with a variable time depends on the secret.",,
+5.2,INFO,Test Vectors.,N/A,The library does not have X25519. Use crypto/ecdh.
+6,INFO,Diffie-Hellman.,N/A,It is an introduction to the sections below it.
+6.1,MAY,Curve25519: check for a shared secret of zero.,N/A,The library does not have X25519. Use crypto/ecdh.
+6.1,INFO,Curve25519: how to exchange keys.,N/A,The library does not have X25519. Use crypto/ecdh.
+6.2,MAY,Curve448: check for a shared secret of zero.,N/A,The library only has the curve edwards25519.
+6.2,INFO,Curve448: how to exchange keys.,N/A,The library only has the curve edwards25519.
+7,MAY,Security Considerations: detect a point of small order from its result.,,
+7,INFO,"Security Considerations: the strength of the curves, and that several public keys are equivalent.",N/A,It is for designers of protocols.
+8,INFO,References.,N/A,It is a list of references.
+8.1,INFO,Normative References.,N/A,It is a list of references.
+8.2,INFO,Informative References.,N/A,It is a list of references.
+A,MUST,Deterministic Generation: conditions for a curve to be secure.,N/A,"It is for choosing a curve, and the library uses one that was chosen."
+A,INFO,Deterministic Generation: how the curves were chosen.,N/A,"It is for choosing a curve, and the library uses one that was chosen."
+A.1,INFO,p = 1 mod 4: how curve25519 was chosen.,N/A,"It is for choosing a curve, and the library uses one that was chosen."
+A.2,INFO,p = 3 mod 4: how curve448 was chosen.,N/A,"It is for choosing a curve, and the library uses one that was chosen."
+A.3,INFO,Base Points: how the base points were chosen.,N/A,"It is for choosing a curve, and the library uses one that was chosen."

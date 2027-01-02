@@ -33,6 +33,8 @@ those of the others are all of them.
 | [RFC2782](docs/ledger/rfc2782.md) | A DNS RR for specifying the location of services (DNS SRV) | 4 | 2 | 0 | 0 | 17 |
 | [RFC3962](docs/ledger/rfc3962.md) | Advanced Encryption Standard (AES) Encryption for Kerberos 5 | 3 | 1 | 0 | 0 | 11 |
 | [RFC8009](docs/ledger/rfc8009.md) | AES Encryption with HMAC-SHA2 for Kerberos 5 | 1 | 1 | 0 | 0 | 12 |
+| [RFC7748](docs/ledger/rfc7748.md) | Elliptic Curves for Security | 5 | 0 | 0 | 0 | 24 |
+| [RFC8032](docs/ledger/rfc8032.md) | Edwards-Curve Digital Signature Algorithm (EdDSA) | 7 | 1 | 0 | 0 | 49 |
 | [X.690](docs/ledger/x.690.md) * | ASN.1 encoding rules: BER, CER and DER | 21 | 14 | 11 | 0 | 2 |
 | [C706](docs/ledger/c706.md) * | DCE 1.1: Remote Procedure Call, chapter 14: Transfer Syntax NDR | 21 | 9 | 2 | 0 | 5 |
 | [MS-RPCE](docs/ledger/ms-rpce.md) * | Remote Procedure Call Protocol Extensions | 30 | 6 | 9 | 0 | 3 |
@@ -40,7 +42,7 @@ those of the others are all of them.
 | [MS-PAC](docs/ledger/ms-pac.md) * | Privilege Attribute Certificate Data Structure | 7 | 1 | 0 | 0 | 4 |
 | [MS-ADTS](docs/ledger/ms-adts.md) * | Active Directory Technical Specification | 9 | 3 | 2 | 0 | 0 |
 | [MS-XCA](docs/ledger/ms-xca.md) * | Xpress Compression Algorithm | 11 | 0 | 6 | 0 | 3 |
-| [ASVS](docs/ledger/asvs.md) | OWASP Application Security Verification Standard 5.0.0 | 15 | 11 | 11 | 64 | 244 |
+| [ASVS](docs/ledger/asvs.md) | OWASP Application Security Verification Standard 5.0.0 | 14 | 12 | 11 | 64 | 244 |
 
 ## Missing
 
@@ -49,6 +51,7 @@ those of the others are all of them.
 | Specification | Title | Reason |
 |---|---|---|
 | RFC3961 | Encryption and Checksum Specifications for Kerberos 5 | The module go-krb5/krb5 has the encryption types and the derivation of keys. Only the mode of AES is here, which RFC3962 covers. |
+| RFC9588 | Kerberos Simple Password-Authenticated Key Exchange (SPAKE) Pre-authentication | The module go-krb5/krb5 has the protocol, its key derivation and its constants. Only the curve edwards25519 is here, which RFC7748 and RFC8032 cover. |
 
 ### Parts which are not implemented
 
@@ -85,9 +88,9 @@ The requirements which no code refers to, as there is none for them.
 | MS-XCA §2.1.4.3 | INFO | The table and the codes are written for each block. | Only decompression is implemented. |
 | MS-XCA §2.3 | INFO | Compression with plain LZ77. | Only decompression is implemented. |
 | MS-XCA §2.5.3 | INFO | Compression with LZNT1. | Only decompression is implemented. |
-| ASVS v5.0.0-11.1.2 | L2 | There is an inventory of all keys, algorithms and certificates, and what they can be used for. | AES in CBC mode with ciphertext stealing is the only algorithm, but no document says so as an inventory. |
+| ASVS v5.0.0-11.1.2 | L2 | There is an inventory of all keys, algorithms and certificates, and what they can be used for. | AES in CBC mode with ciphertext stealing and the curve edwards25519 are the only algorithms, but no document says so as an inventory. |
 | ASVS v5.0.0-11.1.3 | L3 | All use of cryptography in the system is discovered with a suitable mechanism. | No tool lists where cryptography is used. The linter gosec only reports weak uses. |
-| ASVS v5.0.0-11.1.4 | L3 | The inventory includes a plan for how to move to new algorithms, such as post-quantum ones. | There is no plan for moving to other algorithms. AES with keys of 256 bits can be used today. |
+| ASVS v5.0.0-11.1.4 | L3 | The inventory includes a plan for how to move to new algorithms, such as post-quantum ones. | There is no plan for moving to other algorithms. AES with keys of 256 bits can be used today, but a quantum computer could break edwards25519. |
 | ASVS v5.0.0-15.1.1 | L1 | The documentation has time frames for how soon vulnerable libraries are fixed and others updated. | There is no SECURITY.md or other document with time frames. Renovate makes the updates, but without a deadline. |
 | ASVS v5.0.0-15.1.2 | L2 | There is an inventory of all third-party libraries, such as an SBOM, and they are from trusted repositories. | go.mod and go.sum list the modules, but no SBOM is made. |
 | ASVS v5.0.0-15.1.3 | L2 | The documentation says which functions are costly, and how to prevent a loss of availability from them. | The comments have the limits for the size, the depth and the counts, but the documentation has no list of what is costly. |
@@ -154,6 +157,7 @@ The requirements which the code does not implement in full, and the comments whi
 | RFC4120 §5.2.3 | PARTIAL | PARTIAL [`parseGeneralizedTime`](encoding/asn1/unmarshal.go): a fraction of a second and an offset to UTC are accepted, which a KerberosTime doesn't have. |
 | RFC3962 §5 | PARTIAL | PARTIAL [`Decrypt`](aescts/aescts.go): the initial vector to carry over isn't returned, so the caller has to take it from the ciphertext. |
 | RFC8009 §5 | PARTIAL | PARTIAL [`Decrypt`](aescts/aescts.go): the next cipher state isn't returned. The HMAC has to be verified by the caller before this is called. |
+| RFC8032 §5.1.3 | PARTIAL | PARTIAL [`Point.SetBytes`](edwards25519/edwards25519.go): decoding doesn't fail for a y-coordinate of p or more, or if the sign bit is set and x is zero. |
 | X.690 §8.13 | PARTIAL | PARTIAL [`Marshal`](encoding/asn1/marshal.go): there is no type for a choice. A field of type any or a RawValue holds the chosen value. |
 | C706 §14.2.4 | PARTIAL | PARTIAL [`Decoder.readCommonHeader`](rpc/ndr/header.go): EBCDIC is refused, as MS-RPCE only permits ASCII. |
 | C706 §14.3.2 | PARTIAL | PARTIAL [`typeAlignment`](rpc/ndr/alignment.go): the alignment of a structure is the largest one of its members. A Go structure that is only a union is aligned in the same way, although NDR doesn't align a union itself. |
@@ -184,6 +188,7 @@ The requirements which the code does not implement in full, and the comments whi
 |---|---|---|
 | ASVS v5.0.0-1.5.2 | PARTIAL | SCOPE [`User.Unmarshal`](identity/user.go): an attribute can be of any type registered with gob, and the data decides whether the user is authenticated. Only decode what the application has encoded and protected. |
 | ASVS v5.0.0-7.3.2 | PARTIAL | PARTIAL [`User.Expired`](identity/user.go): a session only has an end if SetExpiry was called, and the application has to check this. |
+| ASVS v5.0.0-11.2.1 | PARTIAL | PARTIAL [`Point.ScalarMult`](edwards25519/scalarmult.go): this is a copy of the implementation in the Go standard library, and is tested with the vectors of RFC 9588. The copy isn't part of the validated Go Cryptographic Module. |
 | ASVS v5.0.0-11.5.1 | PARTIAL | PARTIAL [`NewUser`](identity/user.go): a UUID of version 4 has 122 random bits. ASVS says explicitly that a UUID isn't enough. |
 | ASVS v5.0.0-16.5.3 | PARTIAL | PARTIAL [`parseField`](encoding/asn1/unmarshal.go): a type that isn't known gives no error, so set such a value to nil before and compare it to nil after.<br>PARTIAL [`Decoder.Decode`](rpc/ndr/decoder.go): damaged data is an error, but what was read before it stays in the value. Don't use the value after an error. |
 
@@ -192,6 +197,6 @@ The requirements which the code does not implement in full, and the comments whi
 | Requirement | Status | Gap |
 |---|---|---|
 | ASVS v5.0.0-11.2.4 | PARTIAL | PARTIAL [`Encrypt`](aescts/aescts.go): crypto/aes only takes constant time on processors with instructions for AES. |
-| ASVS v5.0.0-11.7.2 | NONE | NONE [`Encrypt`](aescts/aescts.go): this copy of the plaintext is overwritten with the ciphertext, but the key schedule isn't cleared after use. |
+| ASVS v5.0.0-11.7.2 | NONE | NONE [`Encrypt`](aescts/aescts.go): this copy of the plaintext is overwritten with the ciphertext, but the key schedule isn't cleared after use.<br>NONE [`Scalar`](edwards25519/scalar.go): a secret scalar and what is computed from it aren't cleared from memory after use. |
 | ASVS v5.0.0-13.2.6 | PARTIAL | PARTIAL [`OrderedSRV`](dns/srv.go): the lookup has the timeouts and retries of the Go resolver. It takes no context, so it can't be cancelled or given another timeout. |
 | ASVS v5.0.0-15.4.1 | PARTIAL | NONE [`User`](identity/user.go): there is no lock, and Attributes returns the map itself. Don't change a User which several goroutines use.<br>SCOPE [`Decoder`](rpc/ndr/decoder.go): there is no lock, so use each Decoder in one goroutine at a time.<br>SCOPE [`Encoder`](rpc/ndr/encoder.go): there is no lock, so use each Encoder in one goroutine at a time. |
