@@ -5,6 +5,10 @@
 package mstypes
 
 // KerbSidAndAttributes implements https://msdn.microsoft.com/en-us/library/cc237947.aspx
+//
+// MS-PAC §2.2.1 (INFO / FULL): the SID and the attributes are there.
+// MS-PAC §2.2.1 (MUST / PARTIAL): bits of the attributes which aren't defined are kept. Only compare the ones with a
+// constant.
 type KerbSidAndAttributes struct {
 	SID        RPCSID `ndr:"pointer"` // A pointer to an RPC_SID structure.
 	Attributes uint32

@@ -14,6 +14,8 @@ import (
 )
 
 // Decoder unmarshals NDR byte stream data into a Go struct representation.
+//
+// ASVS v5.0.0-15.4.1 (L3 / SCOPE): there is no lock, so use each Decoder in one goroutine at a time.
 type Decoder struct {
 	// MaxObjectBufferLength bounds how many octets Decode will read for one
 	// top-level type. The object buffer length is declared by the stream, so
@@ -32,6 +34,10 @@ type Decoder struct {
 	//
 	// Warning: the length of a slice may then differ from the field that is its count. Use len and not that field, as
 	// the stream may come from an attacker. Arrays with an offset have elements before it that were not sent.
+	//
+	// MS-RPCE §3.1.1.5.3 (SHOULD / FULL): streams that contradict themselves are refused unless this is set.
+	// MS-RPCE §3.1.1.5.3.2 (SHOULD / FULL): the checks of target level 5.0 are on by default, as are those of level
+	// 6.0.
 	SkipConsistencyChecks bool
 
 	// CommonStringLength decodes conformant arrays of strings in the form of C706 14.3.5, in which one maximum count
@@ -39,6 +45,9 @@ type Decoder struct {
 	// which is what is used by default.
 	//
 	// Warning: the two forms cannot be told apart by looking at the stream, so this must match the peer.
+	//
+	// C706 §14.3.5 (INFO / PARTIAL): the form with one maximum count for all strings has to be selected with this, as
+	// MS-RPCE replaces it.
 	CommonStringLength bool
 
 	src           *bufio.Reader       // the octet stream.
@@ -90,6 +99,12 @@ func (dec *Decoder) discard(n int) error {
 // carry several top-level types, so successive calls to Decode read successive
 // types: the first reads the stream's common header, and each call reads the
 // private header of the type that follows.
+//
+// MS-RPCE §2.2.6 (MUST / FULL): each top-level type is read as a whole, with the byte order of the common header.
+// ASVS v5.0.0-1.5.2 (L2 / FULL): only the type that the caller gives is decoded, and every count is checked before
+// memory is allocated for it.
+// ASVS v5.0.0-16.5.3 (L2 / PARTIAL): damaged data is an error, but what was read before it stays in the value. Don't
+// use the value after an error.
 func (dec *Decoder) Decode(s any) error {
 	dec.s = s
 	if v := getReflectValue(s); v.IsValid() {
@@ -121,6 +136,7 @@ func (dec *Decoder) Decode(s any) error {
 	}
 
 	// The private header MUST be aligned on an 8-byte boundary.
+	// MS-RPCE §2.2.6.2 (MUST / FULL): the header of each type starts at a multiple of 8.
 	dec.ensureAlignment(8)
 
 	if v := getReflectValue(s); isPrimitive(v) {
@@ -132,6 +148,7 @@ func (dec *Decoder) Decode(s any) error {
 		return err
 	}
 
+	// ASVS v5.0.0-5.2.1 (L1 / FULL): a type that is larger than the maximum is refused before it is read.
 	if max := dec.maxObjectBuffer(); int64(dec.ph.ObjectBufferLength) > int64(max) {
 		return Errorf("object buffer length %d exceeds the maximum of %d octets; raise"+
 			" Decoder.MaxObjectBufferLength if a buffer this large is expected", dec.ph.ObjectBufferLength, max)
@@ -153,6 +170,9 @@ func (dec *Decoder) Decode(s any) error {
 
 	// The next 4 bytes are the referent id of the unique pointer to the top-level type. A NULL pointer has no
 	// referent, so there is no type to decode into s.
+	// C706 §14.3.11.1 (INFO / PARTIAL): the top-level type is a pointer with a referent identifier. NULL is an error,
+	// as there is nothing to decode.
+	// C706 §14.3.11.2 (INFO / NONE): a top-level reference pointer, which has no identifier, isn't supported.
 	ref, err := dec.readUint32()
 	if err != nil {
 		return Errorf("unable to process byte stream: %v", err)
@@ -173,6 +193,8 @@ func (dec *Decoder) setObjectBuffer(body []byte) {
 
 // decodePrimitive reads a top-level primitive type, which has no private header and is padded to 8 octets. MS-RPCE
 // 2.2.6.3.
+//
+// MS-RPCE §2.2.6.3 (MUST / FULL): there is no private header, and the padding to 8 octets is skipped.
 func (dec *Decoder) decodePrimitive(v reflect.Value) error {
 	body, err := io.ReadAll(io.LimitReader(dec.src, 8))
 	if err != nil {
@@ -192,6 +214,7 @@ func (dec *Decoder) process(s any, tag reflect.StructTag) error {
 	dec.depth++
 	defer func() { dec.depth-- }()
 
+	// ASVS v5.0.0-15.2.2 (L2 / FULL): a type that contains pointers to itself can't be nested without a limit.
 	if dec.depth > maxReferentDepth {
 		return Errorf("more than %d pointers are nested", maxReferentDepth)
 	}
@@ -232,6 +255,7 @@ func (dec *Decoder) process(s any, tag reflect.StructTag) error {
 		return Errorf("could not decode: %v", err)
 	}
 	// Read any deferred referents associated with pointers.
+	// C706 §14.3.12.3 (INFO / FULL): the referents come after the structure, in the order of their pointers.
 	for _, p := range localDef {
 		if err = dec.processDeferred(p); err != nil {
 			return fmt.Errorf("could not decode deferred referent: %v", err)
@@ -253,6 +277,9 @@ func (dec *Decoder) processDeferred(p deferedPtr) error {
 	return checkRange(p.v, p.tag)
 }
 
+// C706 §14.3.7.1 (INFO / FULL): the maximum counts are at the start of the outermost structure.
+// C706 §14.3.7.2 (INFO / FULL): only the maximum counts are moved there, and the offset and the actual count stay with
+// the elements.
 func (dec *Decoder) scanConformantArrays(s any, tag reflect.StructTag) error {
 	err := dec.conformantScan(s, tag)
 	if err != nil {
@@ -312,6 +339,9 @@ func (dec *Decoder) conformantScan(s any, tag reflect.StructTag) error {
 	return nil
 }
 
+// C706 §14.3.12.1 (INFO / FULL): a pointer is its referent identifier, and zero is NULL.
+// C706 §14.3.12.2 (INFO / NONE): an embedded reference pointer isn't supported. Its value has no meaning, but zero is
+// read as NULL here.
 func (dec *Decoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) (bool, error) {
 	// Pointer so defer filling the referent.
 	ndrTag := parseTags(tag)
@@ -326,6 +356,7 @@ func (dec *Decoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 		if p != 0 {
 			// C706 14.3.10: unique pointers cannot be aliases, so each non-NULL referent id appears once. A repeated
 			// id would otherwise read a second referent that the stream does not carry.
+			// C706 §14.3.10 (INFO / PARTIAL): unique pointers are supported. The aliases of full pointers are refused.
 			if _, ok := dec.referents[p]; ok {
 				return true, Errorf("referent id %#x is repeated but unique pointers cannot be aliases", p)
 			}
@@ -381,7 +412,7 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	switch v.Kind() {
 	case reflect.Struct:
 		// A structure is aligned in the octet stream to the largest of the
-		// alignments of the fields it contains. C706 14.2.2.
+		// alignments of the fields it contains. C706 14.3.2.
 		dec.ensureAlignment(typeAlignment(v.Type(), tag))
 		return dec.fillStruct(v, localDef)
 	case reflect.Bool:
@@ -535,6 +566,7 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	return nil
 }
 
+// MS-RPCE §3.1.1.5.3.2.2.3 (SHOULD / FULL): a stream that ends too early is an error.
 func (dec *Decoder) readBytes(n int) ([]byte, error) {
 	// TODO make this take an int64 as input to allow for larger values on all systems?
 	b := make([]byte, n)
@@ -548,6 +580,7 @@ func (dec *Decoder) readBytes(n int) ([]byte, error) {
 	return b, nil
 }
 
+// C706 §14.3.6 (INFO / FULL): the members are read in their order.
 func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { //nolint:gocyclo // One switch over the kinds of value.
 	var err error
 
@@ -592,6 +625,7 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 				// Its hoisted conformant max counts were still read from the front of
 				// the structure, so discard them to keep the consume order aligned
 				// with the scan order.
+				// C706 §14.3.8 (INFO / FULL): only the selected member is in the stream.
 				for j := 0; j < conformantSlots(v.Field(i), structTag, dec.CommonStringLength); j++ {
 					if _, err := dec.precedingMax(); err != nil {
 						return err
@@ -649,6 +683,8 @@ func (dec *Decoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { 
 				}
 			}
 
+			// MS-RPCE §3.1.1.5.3.2.1.11 (SHOULD / FULL): both copies of the discriminant have to be equal.
+			// MS-RPCE §3.1.1.5.3.2.1.11 (MUST / FULL): the stream is an error otherwise.
 			if discriminant.IsValid() && !discriminant.Equal(v.Field(i)) {
 				return Errorf("union discriminant %v of %s is not the %v that selects it", v.Field(i), v.Type().Name(), discriminant)
 			}

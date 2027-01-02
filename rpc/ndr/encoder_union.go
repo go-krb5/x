@@ -9,6 +9,7 @@ import (
 	"reflect"
 )
 
+// MS-RPCE §2.2.4.8 (MUST / FULL): the discriminant is written as a field and again as the first part of the union.
 func (enc *Encoder) isUnion(field reflect.Value, tag reflect.StructTag) (r reflect.Value, err error) {
 	ndrTag := parseTags(tag)
 	if !ndrTag.HasValue(TagUnionTag) {

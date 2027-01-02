@@ -10,6 +10,8 @@ import (
 	"unicode/utf16"
 )
 
+// C706 §14.3.4 (MUST / PARTIAL): the terminator is only written with the tag nullterminated, as the strings of MS-DTYP
+// 2.3.10 have none.
 func stringToUint16Slice(s string, nullTerminated bool) []uint16 {
 	u := utf16.Encode([]rune(s))
 	if nullTerminated {
@@ -57,6 +59,8 @@ func (enc *Encoder) writeConformantVaryingString(s string, nullTerminated bool) 
 	return enc.writeUniDimensionalConformantVaryingArray(a, t, &[]deferedPtr{})
 }
 
+// MS-RPCE §2.2.4.4 (MUST / PARTIAL): in a conformant array each string has its own maximum count. In one that is only
+// varying it has none.
 func (enc *Encoder) writeStringsArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	d, t := sliceDimensions(v.Type())
 

@@ -10,6 +10,7 @@ import (
 	"reflect"
 )
 
+// C706 §14.2.3 (INFO / FULL): the value is one octet, which is 1 for TRUE.
 func (enc *Encoder) writeBool(b bool) error {
 	if b {
 		return enc.writeUint8(1)
@@ -78,6 +79,7 @@ func (enc *Encoder) ensureAlignment(n int) {
 	}
 }
 
+// MS-RPCE §2.2.4.11 (MUST / FULL): only values from 0 to 32767 are written.
 func (enc *Encoder) writeEnum(v reflect.Value) error {
 	var i int64
 

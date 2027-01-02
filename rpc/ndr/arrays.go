@@ -91,6 +91,7 @@ func makeSubSlices(v reflect.Value, l []int) {
 	}
 }
 
+// C706 §14.3.3.5 (INFO / FULL): the last dimension varies fastest.
 func forEachIndex(base, l []int, f func(p []int) error) error {
 	for _, n := range l {
 		if n < 1 {
@@ -146,6 +147,10 @@ func (dec *Decoder) precedingMax() (uint32, error) {
 	return m, nil
 }
 
+// C706 §14.3.3.1 (INFO / FULL): the elements have no count before them.
+// C706 §14.3.3.6 (INFO / FULL): the elements have no counts before them, whatever the number of dimensions.
+// MS-RPCE §2.2.4.4 (MUST / PARTIAL): the strings in a fixed array are always read as varying ones. The maximum count
+// that each conformant string would have isn't read, so such an array is misread.
 func (dec *Decoder) fillFixedArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	l, t := parseDimensions(v)
 	if t.Kind() == reflect.String {
@@ -203,6 +208,7 @@ func (dec *Decoder) fillConformantArray(v reflect.Value, tag reflect.StructTag, 
 	return nil
 }
 
+// C706 §14.3.3.2 (INFO / FULL): the maximum count is before the elements, or at the start of the structure.
 func (dec *Decoder) fillUniDimensionalConformantArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	m, err := dec.precedingMax()
 	if err != nil {
@@ -233,6 +239,9 @@ func (dec *Decoder) fillUniDimensionalConformantArray(v reflect.Value, tag refle
 	return nil
 }
 
+// C706 §14.3.3.7 (INFO / FULL): the maximum counts of all dimensions are before the elements.
+// MS-RPCE §3.1.1.5.3.2.1.1 (SHOULD / PARTIAL): for several dimensions there is no size_is, so the counts are only
+// compared to the data that is left.
 func (dec *Decoder) fillMultiDimensionalConformantArray(v reflect.Value, d int, tag reflect.StructTag, def *[]deferedPtr) error {
 	// Read the max size of each dimensions from the ndr stream.
 	l := make([]int, d)
@@ -286,6 +295,7 @@ func (dec *Decoder) fillVaryingArray(v reflect.Value, tag reflect.StructTag, cou
 	return nil
 }
 
+// C706 §14.3.3.3 (INFO / FULL): the offset and the actual count are before the elements.
 func (dec *Decoder) fillUniDimensionalVaryingArray(v reflect.Value, tag reflect.StructTag, counts tags, def *[]deferedPtr) error {
 	o, err := dec.readUint32()
 	if err != nil {
@@ -334,6 +344,7 @@ func (dec *Decoder) fillUniDimensionalVaryingArray(v reflect.Value, tag reflect.
 	return nil
 }
 
+// C706 §14.3.3.8 (INFO / FULL): each dimension has a pair of an offset and an actual count.
 func (dec *Decoder) fillMultiDimensionalVaryingArray(v reflect.Value, t reflect.Type, d int, tag reflect.StructTag, def *[]deferedPtr) error {
 	// Read the offset and actual count of each dimensions from the ndr stream.
 	o := make([]int, d)
@@ -407,6 +418,7 @@ func (dec *Decoder) fillConformantVaryingArray(v reflect.Value, tag reflect.Stru
 	return nil
 }
 
+// C706 §14.3.3.4 (INFO / FULL): the maximum count comes first, then the offset and the actual count.
 func (dec *Decoder) fillUniDimensionalConformantVaryingArray(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) error {
 	m, err := dec.precedingMax()
 	if err != nil {
@@ -432,6 +444,9 @@ func (dec *Decoder) fillUniDimensionalConformantVaryingArray(v reflect.Value, ta
 		return err
 	}
 
+	// MS-RPCE §3.1.1.5.3.2.1.12 (MUST / FULL): a maximum count below the sum of the offset and the actual count is
+	// refused, also with SkipConsistencyChecks.
+	// ASVS v5.0.0-2.2.3 (L2 / FULL): the three counts have to agree.
 	if uint64(m) < uint64(o)+uint64(s) {
 		return errors.New("max count is less than the offset plus actual count")
 	}
@@ -469,6 +484,8 @@ func (dec *Decoder) fillUniDimensionalConformantVaryingArray(v reflect.Value, ta
 	return nil
 }
 
+// C706 §14.3.3.9 (INFO / FULL): the maximum counts of all dimensions come first, then their pairs of an offset and an
+// actual count.
 func (dec *Decoder) fillMultiDimensionalConformantVaryingArray(v reflect.Value, t reflect.Type, d int, tag reflect.StructTag, def *[]deferedPtr) error {
 	// Read the offset and actual count of each dimensions from the ndr stream.
 	m := make([]int, d)
@@ -507,6 +524,7 @@ func (dec *Decoder) fillMultiDimensionalConformantVaryingArray(v reflect.Value, 
 			return fmt.Errorf("dimension %d: %v", i+1, err)
 		}
 
+		// MS-RPCE §3.1.1.5.3.2.1.12 (MUST / FULL): the counts of each dimension are compared.
 		if m[i] < sum {
 			return fmt.Errorf("dimension %d: max count %d is less than the offset plus actual count %d", i+1, m[i], sum)
 		}

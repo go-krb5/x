@@ -1,0 +1,13 @@
+section,qualifier,summary,status,reason
+2.2.1,MUST,"Bits of the attributes which are not defined are zero, and are ignored on receipt.",,
+2.2.1,INFO,"A SID with attributes, such as whether the group is enabled.",,
+2.2.2,INFO,"The RID of a group with attributes, such as whether it is enabled.",,
+2.2.3,MUST,The number of groups in the list equals GroupCount.,,
+2.5,MUST,A pointer to the SID for the groups of a resource domain is NULL if there are none.,,
+2.5,INFO,The session key of the user. The other fields are in the module go-krb5/krb5.,,
+2.9,MUST,The services which were delegated through.,N/A,It is in the module go-krb5/krb5.
+2.10,INFO,The UPN and DNS domain name of the client.,N/A,It is in the module go-krb5/krb5.
+2.11,INFO,"The claims of the client are in a CLAIMS_SET_METADATA structure, which can be compressed.",,
+2.12,MUST,The groups of the device.,N/A,It is in the module go-krb5/krb5.
+2.13,INFO,"The claims of the device are in a CLAIMS_SET_METADATA structure, which can be compressed.",,
+3.1,INFO,The logon information of the example.,N/A,"It is an example, which the tests of rpc/ndr use."

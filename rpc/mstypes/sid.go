@@ -13,6 +13,11 @@ import (
 )
 
 // RPCSID implements https://msdn.microsoft.com/en-us/library/cc230364.aspx
+//
+// MS-DTYP §2.4.1 (INFO / FULL): the authority has 6 octets, with the highest one first.
+// MS-DTYP §2.4.1.1 (INFO / FULL): the authority has 6 octets, with the highest one first.
+// MS-DTYP §2.4.2.3 (MUST / FULL): the revision has to be 1.
+// MS-DTYP §2.4.2.3 (INFO / FULL): there are at most 15 sub-authorities, and their number has to agree with the count.
 type RPCSID struct {
 	Revision            uint8    `ndr:"range:1:1"`  // An 8-bit unsigned integer that specifies the revision level of the SID. This value MUST be set to 0x01.
 	SubAuthorityCount   uint8    `ndr:"range:0:15"` // An 8-bit unsigned integer that specifies the number of elements in the SubAuthority array. The maximum number of elements allowed is 15.
@@ -21,6 +26,9 @@ type RPCSID struct {
 }
 
 // String returns the string representation of the RPC_SID.
+//
+// MS-DTYP §2.4.2.1 (INFO / PARTIAL): the authority is decimal below 2^32 and hexadecimal otherwise. A SID without
+// sub-authorities is written as well, which the syntax doesn't allow.
 func (s *RPCSID) String() string {
 	var strb strings.Builder
 	strb.WriteString("S-1-")
@@ -43,6 +51,8 @@ func (s *RPCSID) String() string {
 
 // IsNull returns whether this is the zero value, which no SID has as the revision is always 1. It stands for a NULL
 // pointer, such as the one that MS-PAC 2.5 requires for an unused ResourceGroupDomainSid.
+//
+// MS-PAC §2.5 (MUST / FULL): a SID that isn't used is written as a NULL pointer.
 func (s RPCSID) IsNull() bool {
 	return s.Revision == 0 && s.SubAuthorityCount == 0 && s.IdentifierAuthority == [6]byte{} && len(s.SubAuthority) == 0
 }

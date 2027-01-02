@@ -13,6 +13,9 @@ import (
 )
 
 // User is an Identity that is held in memory.
+//
+// ASVS v5.0.0-15.4.1 (L3 / NONE): there is no lock, and Attributes returns the map itself. Don't change a User which
+// several goroutines use.
 type User struct {
 	authenticated   bool
 	domain          string
@@ -28,6 +31,12 @@ type User struct {
 }
 
 // NewUser returns a User with a new session.
+//
+// ASVS v5.0.0-7.2.2 (L1 / FULL): each user gets a new identifier for its session.
+// ASVS v5.0.0-7.2.3 (L1 / PARTIAL): the identifier is a UUID of version 4 from crypto/rand, which only has 122 random
+// bits of the 128 that are required.
+// ASVS v5.0.0-11.5.1 (L2 / PARTIAL): a UUID of version 4 has 122 random bits. ASVS says explicitly that a UUID isn't
+// enough.
 func NewUser(username string) User {
 	return User{
 		userName:        username,
@@ -92,6 +101,9 @@ func (u *User) SetAuthTime(t time.Time) {
 }
 
 // AuthzAttributes returns the authorization attributes that are enabled.
+//
+// ASVS v5.0.0-8.2.1 (L1 / PARTIAL): an attribute that is disabled isn't in the list, as Authorized refuses it too. The
+// application has to check the list.
 func (u *User) AuthzAttributes() []string {
 	s := make([]string, 0, len(u.groupMembership))
 
@@ -147,6 +159,9 @@ func (u *User) DisableAuthzAttribute(a string) {
 }
 
 // Authorized returns whether the user has an authorization attribute that is enabled.
+//
+// ASVS v5.0.0-8.2.1 (L1 / PARTIAL): an attribute that is missing or disabled doesn't authorize. The application has to
+// call this before each function that needs permission.
 func (u *User) Authorized(a string) bool {
 	if enabled, ok := u.groupMembership[a]; ok && enabled {
 		return true
@@ -166,6 +181,9 @@ func (u *User) SetExpiry(t time.Time) {
 }
 
 // Expired returns whether the session has expired.
+//
+// ASVS v5.0.0-7.3.2 (L2 / PARTIAL): a session only has an end if SetExpiry was called, and the application has to check
+// this.
 func (u *User) Expired() bool {
 	if !u.expiry.IsZero() && time.Now().UTC().After(u.expiry) {
 		return true
@@ -270,6 +288,11 @@ func (u *User) GobDecode(b []byte) error {
 }
 
 // Marshal returns the gob encoding of the user.
+//
+// ASVS v5.0.0-9.1.1 (L1 / SCOPE): the encoding has no signature or MAC, and Unmarshal can't tell whether it was
+// changed. Add one if it leaves the server.
+// ASVS v5.0.0-14.2.4 (L2 / SCOPE): the names, groups and session identifier are not encrypted. Protect them where they
+// are stored.
 func (u *User) Marshal() ([]byte, error) {
 	buf := new(bytes.Buffer)
 	enc := gob.NewEncoder(buf)
@@ -283,6 +306,11 @@ func (u *User) Marshal() ([]byte, error) {
 }
 
 // Unmarshal sets the user from its gob encoding.
+//
+// ASVS v5.0.0-1.5.2 (L2 / SCOPE): an attribute can be of any type registered with gob, and the data decides whether the
+// user is authenticated. Only decode what the application has encoded and protected.
+// ASVS v5.0.0-15.3.3 (L2 / SCOPE): all fields are replaced with those in the data, including the groups. Don't use it
+// for input of a user.
 func (u *User) Unmarshal(b []byte) error {
 	buf := bytes.NewBuffer(b)
 	dec := gob.NewDecoder(buf)

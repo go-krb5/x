@@ -1,0 +1,346 @@
+section,qualifier,summary,status,reason
+1.1.1,L2,"Input is decoded into a canonical form only once, only if it is expected to be encoded, and before it is processed further.",,
+1.1.2,L2,"Output is encoded or escaped as the final step before the interpreter it is for, or by that interpreter.",N/A,The library makes no output for an interpreter.
+1.2.1,L1,"Output for HTTP, HTML and XML is encoded for the context it is used in.",N/A,"The library makes no HTML, XML or HTTP output."
+1.2.2,L1,"Untrusted data in a URL is encoded for its place there, and only safe protocols are permitted.",N/A,The library builds no URL.
+1.2.3,L1,Data in generated JavaScript and JSON is encoded or escaped.,N/A,The library makes no JavaScript or JSON.
+1.2.4,L1,Database queries have parameters or are otherwise protected from injection.,N/A,The library uses no database.
+1.2.5,L1,Calls of the operating system are protected from command injection.,N/A,The library runs no commands.
+1.2.6,L2,There is protection from LDAP injection.,N/A,The library doesn't use LDAP.
+1.2.7,L2,"There is protection from XPath injection, with parameters or precompiled queries.",N/A,There is no XPath.
+1.2.8,L2,"LaTeX processors are configured securely, with an allowlist of commands.",N/A,There is no LaTeX.
+1.2.9,L2,Special characters in regular expressions are escaped.,N/A,The packages use no regular expressions.
+1.2.10,L3,Exported CSV and spreadsheets are protected from formula injection and escaped as RFC 4180 says.,N/A,The library exports no CSV or spreadsheets.
+1.3.1,L1,Untrusted HTML from editors is sanitized with a well-known library.,N/A,There is no HTML input.
+1.3.2,L1,"Code is not executed dynamically, such as with eval, or what a user provides for it is sanitized.",,
+1.3.3,L2,"Data is sanitized before it is passed to a dangerous context, such as by its characters and length.",N/A,No data is passed to an interpreter such as a shell or a database.
+1.3.4,L2,Scriptable content in SVG from users is validated or sanitized.,N/A,There are no images.
+1.3.5,L2,"Scriptable or template content from users, such as Markdown, CSS or XSL, is sanitized or disabled.",N/A,There is no content which is a script or template.
+1.3.6,L2,"Untrusted data is checked against an allowlist of protocols, domains, paths and ports before it decides which service is called (SSRF).",SCOPE,"Compare the names of the hosts from dns.OrderedSRV to the ones you expect, if the name of the domain comes from a user."
+1.3.7,L2,Templates are not built from untrusted input.,N/A,The library uses no templates.
+1.3.8,L2,"Untrusted input for JNDI queries is sanitized, and JNDI is configured securely.",N/A,JNDI is a part of Java.
+1.3.9,L2,Content is sanitized before it is sent to memcache.,N/A,The library does not use memcache.
+1.3.10,L2,Format strings which could be used maliciously are sanitized.,N/A,"Go checks the arguments of a format, so a format string can't read or write memory."
+1.3.11,L2,User input is sanitized before it is passed to mail systems.,N/A,The library sends no mail.
+1.3.12,L3,Regular expressions can't cause exponential backtracking.,N/A,"The packages use no regular expressions, and those of Go have no backtracking."
+1.4.1,L2,"Strings, copies and pointers are memory-safe, so that nothing overflows.",,
+1.4.2,L2,"Signs, ranges and input are validated to prevent integer overflows.",,
+1.4.3,L2,"Memory and other resources are released, without leaving references to what was freed.",N/A,"Go frees the memory, and no package opens a file or a connection that stays open."
+1.5.1,L1,"XML parsers are restricted, and do not resolve external entities.",N/A,There is no XML.
+1.5.2,L2,"Untrusted data is deserialized safely, such as with an allowlist of types, and never with a mechanism known as insecure.",,
+1.5.3,L3,Different parsers for the same kind of data parse it consistently and with the same encoding.,SCOPE,"Decode each message with one package. Unlike encoding/asn1 of Go, this one has options which accept more."
+2.1.1,L1,The documentation has rules for how to validate each item of input against an expected structure.,SCOPE,Write down which types and values you expect in a message. The specifications say how it is encoded.
+2.1.2,L2,The documentation says how to validate that related items are consistent with each other.,SCOPE,"Write down which fields of a message have to agree beyond their counts, which rpc/ndr checks."
+2.1.3,L2,"The documentation has the limits of the business logic, for each user and for the whole application.",SCOPE,Write down the limits of your application.
+2.2.1,L1,"Input is validated against allowed values, patterns and ranges, or an expected structure and limits.",,
+2.2.2,L1,"Input is validated by a trusted service, and not only by the client.",SCOPE,Decode and check messages in the server.
+2.2.3,L2,Combinations of related items are checked to be reasonable.,,
+2.3.1,L1,"The steps of a flow are only processed in the expected order for the same user, without skipping any.",N/A,The library has no flow with several steps.
+2.3.2,L2,The limits of the business logic are implemented as documented.,N/A,The library has no business logic.
+2.3.3,L2,"An operation succeeds as a whole or is rolled back, by using transactions.",N/A,The library has no transactions.
+2.3.4,L2,Locks prevent resources of a limited quantity from being booked twice.,N/A,The library gives out nothing of which there is a limited quantity.
+2.3.5,L3,Flows of high value need the approval of several users.,N/A,The library has no transactions.
+2.4.1,L2,"There are controls against automation and excessive calls, such as those which exhaust a quota or deny service.",SCOPE,Limit how often a client can have a message decoded.
+2.4.2,L3,"Flows need realistic human timing, so that transactions can't be submitted too fast.",N/A,The library has no flow for a person.
+3.1.1,L3,"The documentation has the security features which a browser must support, and what happens without them.",N/A,"The library has no pages, cookies or HTTP responses."
+3.2.1,L1,Browsers are prevented from rendering a response in the wrong context.,N/A,"The library has no pages, cookies or HTTP responses."
+3.2.2,L1,Content which is text is displayed with functions which can't render it as HTML.,N/A,"The library has no pages, cookies or HTTP responses."
+3.2.3,L3,JavaScript of the client avoids DOM clobbering.,N/A,"The library has no pages, cookies or HTTP responses."
+3.3.1,L1,Cookies have the Secure attribute and a prefix of __Host- or __Secure-.,N/A,"The library has no pages, cookies or HTTP responses."
+3.3.2,L2,The SameSite attribute of each cookie is set for its purpose.,N/A,"The library has no pages, cookies or HTTP responses."
+3.3.3,L2,Cookies have the prefix __Host- unless they are meant for other hosts too.,N/A,"The library has no pages, cookies or HTTP responses."
+3.3.4,L2,"Cookies which scripts don't need have the HttpOnly attribute, and their value is only sent with Set-Cookie.",N/A,"The library has no pages, cookies or HTTP responses."
+3.3.5,L3,The name and value of a cookie do not have more than 4096 bytes together.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.1,L1,Each response has a Strict-Transport-Security header of at least a year.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.2,L1,"The Access-Control-Allow-Origin header is fixed, or the origin is checked against an allowlist.",N/A,"The library has no pages, cookies or HTTP responses."
+3.4.3,L2,Responses have a Content-Security-Policy which only permits trusted content.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.4,L2,Responses have the header X-Content-Type-Options: nosniff.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.5,L2,A referrer policy prevents sensitive data from being sent to other services.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.6,L2,The frame-ancestors directive prevents responses from being embedded by default.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.7,L3,The Content-Security-Policy says where violations are reported.,N/A,"The library has no pages, cookies or HTTP responses."
+3.4.8,L3,Documents have a Cross-Origin-Opener-Policy header.,N/A,"The library has no pages, cookies or HTTP responses."
+3.5.1,L1,"Requests from another origin to sensitive functions are refused, such as with anti-forgery tokens, if CORS preflight is not relied upon.",N/A,"The library has no pages, cookies or HTTP responses."
+3.5.2,L1,Sensitive functions which rely on CORS preflight can't be called with a request that does not cause one.,N/A,"The library has no pages, cookies or HTTP responses."
+3.5.3,L1,"Sensitive functions need a method such as POST, and not one which HTTP defines as safe.",N/A,"The library has no pages, cookies or HTTP responses."
+3.5.4,L2,Separate applications have different hostnames.,N/A,"The library has no pages, cookies or HTTP responses."
+3.5.5,L2,Messages of postMessage are discarded if their origin is not trusted or their syntax is invalid.,N/A,"The library has no pages, cookies or HTTP responses."
+3.5.6,L3,JSONP is not enabled.,N/A,"The library has no pages, cookies or HTTP responses."
+3.5.7,L3,Data which needs authorization is not in script resources.,N/A,"The library has no pages, cookies or HTTP responses."
+3.5.8,L3,Authenticated resources are only embedded where that is intended.,N/A,"The library has no pages, cookies or HTTP responses."
+3.6.1,L3,"Assets are only hosted elsewhere if they are static, versioned and checked with Subresource Integrity.",N/A,"The library has no pages, cookies or HTTP responses."
+3.7.1,L2,Only technologies which are still supported and secure are used in the client.,N/A,"The library has no pages, cookies or HTTP responses."
+3.7.2,L2,Users are only redirected automatically to another domain if it is on an allowlist.,N/A,"The library has no pages, cookies or HTTP responses."
+3.7.3,L3,"Users are told before they are redirected to another site, and can cancel that.",N/A,"The library has no pages, cookies or HTTP responses."
+3.7.4,L3,The domain is on the public preload list for HSTS.,N/A,"The library has no pages, cookies or HTTP responses."
+3.7.5,L3,The application behaves as documented if a browser lacks the expected security features.,N/A,"The library has no pages, cookies or HTTP responses."
+4.1.1,L1,Each HTTP response with a body has the right Content-Type and charset.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.1.2,L2,Only endpoints for browsers redirect from HTTP to HTTPS.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.1.3,L2,A user can't override HTTP headers which an intermediary sets.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.1.4,L3,Only the HTTP methods which are supported can be used.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.1.5,L3,Messages which are very sensitive or pass through several systems have a digital signature of their own.,N/A,The library sends no messages. For the encoding of a user see 9.1.1.
+4.2.1,L2,"All components determine the boundaries of HTTP messages in the way of its version, to prevent request smuggling.",N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.2.2,L3,The Content-Length of generated messages agrees with their framing.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.2.3,L3,HTTP/2 and HTTP/3 messages have no header fields specific to a connection.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.2.4,L3,HTTP/2 and HTTP/3 requests with CR or LF in a header field are refused.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.2.5,L3,URIs and header fields which are sent are not too long for the receiver.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+4.3.1,L2,"GraphQL queries are limited in depth, amount or cost.",N/A,There is no GraphQL.
+4.3.2,L2,GraphQL introspection is disabled in production.,N/A,There is no GraphQL.
+4.4.1,L1,WebSocket connections use TLS.,N/A,There is no WebSocket.
+4.4.2,L2,The Origin of a WebSocket handshake is checked against a list.,N/A,There is no WebSocket.
+4.4.3,L2,WebSocket sessions have tokens of their own if the usual session management can't be used.,N/A,There is no WebSocket.
+4.4.4,L2,Tokens for WebSocket are obtained through the authenticated HTTPS session.,N/A,There is no WebSocket.
+5.1.1,L2,"The documentation has the permitted types, extensions and sizes of uploaded files, and how they are made safe.",N/A,"Nobody can upload files, and the library serves none."
+5.2.1,L1,Only files of a size which can be processed without loss of performance are accepted.,,
+5.2.2,L1,"The extension of a file is checked, as well as whether the content is of that type.",N/A,"Nobody can upload files, and the library serves none."
+5.2.3,L2,Compressed files are checked for their uncompressed size and number of files first.,,
+5.2.4,L3,Each user has a quota for the size and number of files.,N/A,"Nobody can upload files, and the library serves none."
+5.2.5,L3,Compressed files with symbolic links are refused unless they are needed.,N/A,"Only single buffers are decompressed, and no archives."
+5.2.6,L3,Images with too many pixels are refused.,N/A,There are no images.
+5.3.1,L1,Uploaded files in a public folder are not executed by the server.,N/A,"Nobody can upload files, and the library serves none."
+5.3.2,L1,"File paths are made from trusted data, or a name from a user is validated strictly.",N/A,The library opens no files.
+5.3.3,L3,Paths within an archive are ignored when it is unpacked.,N/A,"Only single buffers are decompressed, and no archives."
+5.4.1,L2,"Names of files from users are validated or ignored, and the response names the file.",N/A,"Nobody can upload files, and the library serves none."
+5.4.2,L2,Names of served files are encoded.,N/A,"Nobody can upload files, and the library serves none."
+5.4.3,L2,Files from untrusted sources are scanned for malware.,N/A,"Nobody can upload files, and the library serves none."
+6.1.1,L1,"The documentation says how rate limiting and similar controls defend from guessed passwords, and how to configure them without locking out users.",N/A,The library authenticates nobody.
+6.1.2,L2,There is a documented list of words of the organization which passwords can't have.,N/A,The library authenticates nobody.
+6.1.3,L2,"All ways to authenticate are documented together, with their controls and strength.",N/A,The library authenticates nobody.
+6.2.1,L1,"Passwords have at least 8 characters, and 15 are recommended.",N/A,The library authenticates nobody.
+6.2.2,L1,Users can change their password.,N/A,The library authenticates nobody.
+6.2.3,L1,Changing a password needs both the current and the new one.,N/A,The library authenticates nobody.
+6.2.4,L1,New passwords are checked against at least the 3000 most common ones.,N/A,The library authenticates nobody.
+6.2.5,L1,"Passwords can have any composition, without rules for the kinds of characters.",N/A,The library authenticates nobody.
+6.2.6,L1,Fields for a password hide what is typed.,N/A,The library authenticates nobody.
+6.2.7,L1,Pasting and password managers are permitted.,N/A,The library authenticates nobody.
+6.2.8,L1,A password is verified exactly as it was received.,N/A,The library authenticates nobody.
+6.2.9,L2,Passwords of at least 64 characters are permitted.,N/A,The library authenticates nobody.
+6.2.10,L2,"A password does not have to be changed periodically, but only once it is known to someone else.",N/A,The library authenticates nobody.
+6.2.11,L2,The documented list of words is used to refuse passwords which are easy to guess.,N/A,The library authenticates nobody.
+6.2.12,L2,New passwords are checked against those known from breaches.,N/A,The library authenticates nobody.
+6.3.1,L1,"There are controls against credential stuffing and guessed passwords, as documented.",N/A,The library authenticates nobody.
+6.3.2,L1,"There are no default accounts, or they are disabled.",N/A,The library authenticates nobody.
+6.3.3,L2,"Several factors are needed to authenticate, and for L3 one is hardware which resists phishing.",N/A,The library authenticates nobody.
+6.3.4,L2,"There is no undocumented way to authenticate, and all enforce the same strength.",N/A,The library authenticates nobody.
+6.3.5,L3,Users are told of suspicious attempts to authenticate.,N/A,The library authenticates nobody.
+6.3.6,L3,Email is not used as an authentication factor.,N/A,The library authenticates nobody.
+6.3.7,L3,Users are told when their credentials or username were changed.,N/A,The library authenticates nobody.
+6.3.8,L3,"A failed login does not tell whether the user exists, such as by its message or the time it takes.",N/A,The library authenticates nobody.
+6.4.1,L1,"Initial passwords and activation codes are random, expire soon, and can't become the permanent password.",N/A,The library authenticates nobody.
+6.4.2,L1,There are no password hints or secret questions.,N/A,The library authenticates nobody.
+6.4.3,L2,"A forgotten password can be reset securely, without bypassing other factors.",N/A,The library authenticates nobody.
+6.4.4,L2,Whoever lost a factor has to prove their identity as well as when they enrolled.,N/A,The library authenticates nobody.
+6.4.5,L3,Users are told how to renew an authentication mechanism early enough before it expires.,N/A,The library authenticates nobody.
+6.4.6,L3,"Administrators can start a password reset, but not choose the password.",N/A,The library authenticates nobody.
+6.5.1,L2,"Lookup secrets, out-of-band codes and TOTPs only work once.",N/A,The library authenticates nobody.
+6.5.2,L2,Stored lookup secrets with less than 112 bits are hashed with a password hash and a salt.,N/A,The library authenticates nobody.
+6.5.3,L2,"Lookup secrets, out-of-band codes and seeds of TOTP are from a cryptographic random generator.",N/A,The library authenticates nobody.
+6.5.4,L2,Lookup secrets and out-of-band codes have at least 20 bits of entropy.,N/A,The library authenticates nobody.
+6.5.5,L2,"Out-of-band requests expire within 10 minutes, and TOTPs within 30 seconds.",N/A,The library authenticates nobody.
+6.5.6,L3,Any factor can be revoked if it is stolen or lost.,N/A,The library authenticates nobody.
+6.5.7,L3,Biometrics are only a second factor.,N/A,The library authenticates nobody.
+6.5.8,L3,TOTPs are checked with the time of a trusted service.,N/A,The library authenticates nobody.
+6.6.1,L2,"Codes by phone or SMS are only used with a validated number, and stronger methods are offered as well.",N/A,The library authenticates nobody.
+6.6.2,L2,Out-of-band requests and codes only work for the login they were made for.,N/A,The library authenticates nobody.
+6.6.3,L2,Out-of-band codes are protected from guessing by a rate limit.,N/A,The library authenticates nobody.
+6.6.4,L3,"Push notifications are limited, to prevent push bombing.",N/A,The library authenticates nobody.
+6.7.1,L3,Certificates which verify authentication are stored so that they can't be modified.,N/A,The library authenticates nobody.
+6.7.2,L3,A challenge has at least 64 bits and is unique.,N/A,The library authenticates nobody.
+6.8.1,L2,"A user of one identity provider can't be taken for one of another, such as with the same name.",N/A,The library authenticates nobody.
+6.8.2,L2,"The signatures of authentication assertions, such as JWT or SAML, are always validated.",N/A,The library authenticates nobody.
+6.8.3,L2,SAML assertions are only accepted once.,N/A,The library authenticates nobody.
+6.8.4,L2,The strength and age of an authentication by an identity provider are verified if they matter.,N/A,The library authenticates nobody.
+7.1.1,L2,"The inactivity timeout and maximum lifetime of sessions are documented, with a justification where they deviate from NIST SP 800-63B.",SCOPE,"Write down the timeouts of sessions, and set them with identity.User.SetExpiry."
+7.1.2,L2,"The documentation says how many sessions a user can have, and what happens at that limit.",SCOPE,Write down how many sessions a user can have at once.
+7.1.3,L2,"The systems of a federation which manage sessions are documented, with how they coordinate lifetimes and termination.",SCOPE,Write down how sessions and the tickets of Kerberos depend on each other.
+7.2.1,L1,Session tokens are verified by a trusted service.,SCOPE,Look up the session in the server. identity.User only has an identifier for it.
+7.2.2,L1,"Session tokens are generated dynamically, and are not static keys.",,
+7.2.3,L1,"Reference tokens are unique, random and have at least 128 bits.",,
+7.2.4,L1,Authenticating makes a new session token and ends the current one.,SCOPE,"Make a new user with identity.NewUser at each login, as the identifier of a user never changes."
+7.3.1,L2,A session which is not used times out.,SCOPE,"Keep the time of the last request with the session, and end it after too long without one, as nothing here notices that. Don't move the time of identity.User.SetExpiry for this, as it is the end of the maximum lifetime."
+7.3.2,L2,A session has a maximum lifetime.,,
+7.4.1,L1,A session which was ended can't be used any more.,SCOPE,Remove the session where you store it. identity.User has no state for a session that was ended.
+7.4.2,L1,All sessions of a user end when their account is disabled or deleted.,SCOPE,Remove the sessions of a user when the account is disabled.
+7.4.3,L2,The other sessions of a user can be ended after a change of a password or factor.,SCOPE,Offer to end the other sessions after a change of the password.
+7.4.4,L2,Pages which need authentication have a visible way to log out.,SCOPE,"Show a way to log out if you use sessions, and don't authenticate the user again right after it."
+7.4.5,L2,Administrators can end the sessions of one user or of all users.,SCOPE,Let administrators end sessions where you store them.
+7.5.1,L2,Changing sensitive attributes of an account needs full authentication again.,SCOPE,"Compare identity.User.AuthTime to the time before sensitive changes, and authenticate the user again."
+7.5.2,L2,Users can see their sessions and end them.,SCOPE,"Let users see and end their sessions, which the session manager has to list."
+7.5.3,L3,Very sensitive operations need a further factor or verification.,SCOPE,"Ask for a further factor before very sensitive operations, as a browser can get a new ticket by itself."
+7.6.1,L2,Sessions at a relying party and an identity provider last and end as documented.,SCOPE,"End a session when the ticket ends, or as you have documented."
+7.6.2,L2,A session is only created with the consent or an action of the user.,SCOPE,Only make a user with identity.NewUser after a login.
+8.1.1,L1,The documentation has the rules for who can use which functions and data.,SCOPE,Write down which users and groups can use which functions and data.
+8.1.2,L2,The documentation has the rules for who can read and write which fields.,SCOPE,Write down which users and groups can read and write which fields.
+8.1.3,L3,"The documentation has the attributes of the environment, such as time, place or device, which decisions depend on.",SCOPE,"Write down which attributes decide about access, such as the address of the client or the time."
+8.1.4,L3,"The documentation says how these attributes are used in decisions, with thresholds and actions.",SCOPE,"Write down how these attributes change a decision, such as when to refuse or to ask for another factor."
+8.2.1,L1,Functions are only available to those with explicit permission.,,
+8.2.2,L1,Data is only available to those with explicit permission for it.,SCOPE,Check in the handler whether the authenticated user can access the item that is requested.
+8.2.3,L2,Fields are only available to those with explicit permission for them.,SCOPE,Check in the handler which fields the authenticated user can read and write.
+8.2.4,L3,"Decisions adapt to the time, place, address or device as documented.",SCOPE,"Use the time, the address and the like in your decisions, as identity.User.Authorized only knows the groups."
+8.3.1,L1,"Authorization is enforced by a trusted service, and not by what the user could change.",,
+8.3.2,L3,"Changes which affect authorization are applied at once, or there are controls which make up for it.",SCOPE,"Look up groups which matter when they are used, as those in a ticket stay the same until it expires."
+8.3.3,L3,"Access depends on the permissions of the original user, and not on those of a service in between.",SCOPE,Decide with the identity of the original user when a service acts for them.
+8.4.1,L2,Nothing one tenant does affects another.,SCOPE,"Compare identity.User.Domain too if the users of several domains are separate, as the same name can be in each."
+8.4.2,L3,Administrative interfaces have several layers of security.,SCOPE,Protect administrative interfaces with more than a ticket. The library has none itself.
+9.1.1,L1,The signature or MAC of a self-contained token is verified before its content is used.,,
+9.1.2,L1,Only algorithms on an allowlist can be used for self-contained tokens.,N/A,The library has no tokens with a signature.
+9.1.3,L1,The keys which verify self-contained tokens are only from trusted configuration.,N/A,The library has no tokens with a signature.
+9.2.1,L1,A token with a validity time is only accepted within it.,N/A,The library has no tokens with a validity time. For sessions see 7.3.2.
+9.2.2,L2,A token is only accepted for the purpose it was made for.,N/A,The library has no tokens.
+9.2.3,L2,A service only accepts tokens which are meant for it.,N/A,The library has no tokens.
+9.2.4,L2,Tokens for different audiences made with the same key say which audience they are for.,N/A,The library has no tokens.
+10.1.1,L2,Tokens are only sent to components which need them.,N/A,The library has no part in OAuth or OpenID Connect.
+10.1.2,L2,A client only accepts values from an authorization flow which the same session started.,N/A,The library has no part in OAuth or OpenID Connect.
+10.2.1,L2,An OAuth client which uses the code flow is protected from CSRF.,N/A,The library has no part in OAuth or OpenID Connect.
+10.2.2,L2,An OAuth client with several authorization servers is protected from mix-up attacks.,N/A,The library has no part in OAuth or OpenID Connect.
+10.2.3,L3,An OAuth client only requests the scopes it needs.,N/A,The library has no part in OAuth or OpenID Connect.
+10.3.1,L2,A resource server only accepts access tokens which are meant for it.,N/A,The library has no part in OAuth or OpenID Connect.
+10.3.2,L2,A resource server uses the claims of an access token in its decisions.,N/A,The library has no part in OAuth or OpenID Connect.
+10.3.3,L2,A resource server identifies users by claims which can't be given to another user.,N/A,The library has no part in OAuth or OpenID Connect.
+10.3.4,L2,A resource server verifies the strength and age of the authentication if it needs them.,N/A,The library has no part in OAuth or OpenID Connect.
+10.3.5,L3,A resource server needs access tokens which are bound to their sender.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.1,L1,Redirect URIs are compared exactly to those registered for the client.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.2,L1,An authorization code only works once.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.3,L1,An authorization code has a short lifetime.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.4,L1,"A client can only use the grants it needs, and neither the implicit nor the password one.",N/A,The library has no part in OAuth or OpenID Connect.
+10.4.5,L1,Refresh tokens of public clients are protected from replay.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.6,L2,The code grant needs PKCE.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.7,L2,The risk of clients which register themselves is mitigated.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.8,L2,Refresh tokens have an absolute expiry.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.9,L2,Users can revoke refresh tokens and reference access tokens.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.10,L2,Confidential clients are authenticated for requests to the authorization server.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.11,L2,Only the scopes which a client needs are assigned to it.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.12,L3,A client can only use the response mode it needs.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.13,L3,The code grant is always used with pushed authorization requests.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.14,L3,Only access tokens which are bound to their sender are issued.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.15,L3,The authorization details of a client on a server can't be changed by the user.,N/A,The library has no part in OAuth or OpenID Connect.
+10.4.16,L3,Clients are confidential and authenticate with public-key cryptography.,N/A,The library has no part in OAuth or OpenID Connect.
+10.5.1,L2,A relying party prevents the replay of ID Tokens.,N/A,The library has no part in OAuth or OpenID Connect.
+10.5.2,L2,A relying party identifies users by a claim which can't be given to another user.,N/A,The library has no part in OAuth or OpenID Connect.
+10.5.3,L2,A client refuses metadata whose issuer is not the expected one.,N/A,The library has no part in OAuth or OpenID Connect.
+10.5.4,L2,A client checks that an ID Token is meant for it.,N/A,The library has no part in OAuth or OpenID Connect.
+10.5.5,L2,A relying party with back-channel logout is protected from forced logouts and confused tokens.,N/A,The library has no part in OAuth or OpenID Connect.
+10.6.1,L2,An OpenID Provider only allows the permitted response modes.,N/A,The library has no part in OAuth or OpenID Connect.
+10.6.2,L2,An OpenID Provider is protected from forced logouts.,N/A,The library has no part in OAuth or OpenID Connect.
+10.7.1,L2,Users consent to each authorization request.,N/A,The library has no part in OAuth or OpenID Connect.
+10.7.2,L2,The request for consent says clearly what it is for.,N/A,The library has no part in OAuth or OpenID Connect.
+10.7.3,L2,"Users can review, change and revoke their consent.",N/A,The library has no part in OAuth or OpenID Connect.
+11.1.1,L2,"There is a policy for cryptographic keys and their lifecycle, which follows a standard such as NIST SP 800-57.",SCOPE,"Write down how your keys are made, replaced and destroyed. aescts only uses the key it is given."
+11.1.2,L2,"There is an inventory of all keys, algorithms and certificates, and what they can be used for.",NONE,"AES in CBC mode with ciphertext stealing is the only algorithm, but no document says so as an inventory."
+11.1.3,L3,All use of cryptography in the system is discovered with a suitable mechanism.,NONE,No tool lists where cryptography is used. The linter gosec only reports weak uses.
+11.1.4,L3,"The inventory includes a plan for how to move to new algorithms, such as post-quantum ones.",NONE,There is no plan for moving to other algorithms. AES with keys of 256 bits can be used today.
+11.2.1,L2,Cryptography is from implementations which the industry has validated.,,
+11.2.2,L2,"Algorithms, key lengths, modes and keys can be replaced at any time.",SCOPE,"Choose the encryption type in the protocol, so that it can be replaced. aescts takes keys of each size of AES."
+11.2.3,L2,All cryptography has a strength of at least 128 bits.,,
+11.2.4,L3,"Cryptographic operations take constant time, including comparisons.",,
+11.2.5,L3,"Cryptography fails securely, so that errors don't enable attacks such as a padding oracle.",,
+11.3.1,L1,"Insecure block modes and weak padding, such as ECB and PKCS#1 v1.5, are not used.",,
+11.3.2,L1,"Only approved ciphers and modes are used, such as AES with GCM.",,
+11.3.3,L2,Encrypted data is protected from modification.,,
+11.3.4,L3,A nonce or initialization vector is not used more than once with the same key.,,
+11.3.5,L3,A cipher and a MAC are combined as encrypt-then-MAC.,,
+11.4.1,L1,"Only approved hash functions are used, and never MD5.",N/A,The library uses no hash function.
+11.4.2,L2,Passwords are stored with an approved password hash and current parameters.,N/A,The library stores no passwords.
+11.4.3,L2,Hash functions for signatures and integrity are collision resistant and long enough.,N/A,The library uses no hash function.
+11.4.4,L2,Keys are derived from passwords with an approved function and enough stretching.,N/A,The library derives no keys. The module go-krb5/krb5 does.
+11.5.1,L2,What must not be guessed is from a cryptographic random generator and has at least 128 bits.,,
+11.5.2,L3,The random generator is secure under heavy demand too.,N/A,The library has no generator for secrets of its own. crypto/rand uses the one of the operating system.
+11.6.1,L2,"Keys and signatures are generated with approved algorithms, and keys are not weak ones.",N/A,The library generates no keys and makes no signatures.
+11.6.2,L3,Keys are exchanged with approved algorithms and secure parameters.,N/A,The library exchanges no keys.
+11.7.1,L3,The memory is fully encrypted while sensitive data is in use.,SCOPE,"Run the application on hardware which encrypts its memory, such as with AMD SEV or Intel TDX."
+11.7.2,L3,"As little data as possible is exposed during processing, and it is encrypted again as soon as possible.",,
+12.1.1,L1,"Only the recommended versions of TLS are enabled, and the latest is preferred.",N/A,The library makes no TLS connections.
+12.1.2,L2,"Only recommended cipher suites are enabled, the strongest is preferred, and for L3 all have forward secrecy.",N/A,The library makes no TLS connections.
+12.1.3,L2,The certificate of a client is verified before its identity is used.,N/A,The library makes no TLS connections.
+12.1.4,L3,"Certificates are checked for revocation, such as with OCSP stapling.",N/A,The library makes no TLS connections.
+12.1.5,L3,Encrypted Client Hello is enabled.,N/A,The library makes no TLS connections.
+12.2.1,L1,"TLS is used for all external services based on HTTP, without a fallback.",N/A,The library makes no TLS connections.
+12.2.2,L1,External services have certificates which are publicly trusted.,N/A,The library makes no TLS connections.
+12.3.1,L2,"All connections to and from the application are encrypted, without a fallback.",N/A,The library makes no TLS connections.
+12.3.2,L2,TLS clients verify the certificate of the server first.,N/A,The library makes no TLS connections.
+12.3.3,L2,"Internal services based on HTTP use TLS or other encryption, without a fallback.",N/A,The library makes no TLS connections.
+12.3.4,L2,"Internal connections use trusted certificates, and only the internal authorities are trusted for them.",N/A,The library makes no TLS connections.
+12.3.5,L3,"Internal services authenticate each other strongly, such as with client certificates.",N/A,The library makes no TLS connections.
+13.1.1,L2,"All communication is documented, including where a user can decide what the application connects to.",SCOPE,Write down the DNS servers and the services which dns.OrderedSRV is used for.
+13.1.2,L3,"The documentation has the most connections to each service, and what happens at that limit.",SCOPE,Write down how many lookups you need at once.
+13.1.3,L3,"The documentation says how the resources of each external service are managed, with timeouts, failures and retries.",SCOPE,Write down what your application does if DNS does not answer.
+13.1.4,L3,The documentation has the critical secrets and when they are replaced.,N/A,The library has no secrets of its own.
+13.2.1,L2,"Components authenticate each other with an account of their own, short-term tokens or certificates, and not with unchanging credentials.",N/A,"DNS is the only service that is contacted, and has no authentication."
+13.2.2,L2,Components use accounts with the least privileges they need.,N/A,The library uses no accounts.
+13.2.3,L2,Credentials between services are not default ones.,N/A,The library uses no accounts.
+13.2.4,L2,There is an allowlist of the systems which the application can communicate with.,,
+13.2.5,L2,The server is configured with an allowlist of what it can send requests to or load data from.,SCOPE,Limit what the server can connect to with a firewall.
+13.2.6,L3,"Each connection follows its documented configuration of limits, timeouts and retries.",,
+13.3.1,L2,"Secrets are managed with a vault or similar, and are not in the source code or the build.",N/A,The library has no secrets of its own.
+13.3.2,L2,Access to secrets follows the principle of least privilege.,N/A,The library has no secrets of its own.
+13.3.3,L3,"Cryptographic operations are done in an isolated module, such as an HSM.",N/A,aescts needs the key itself. Use another implementation if the key is in a hardware module.
+13.3.4,L3,Secrets expire and are replaced as documented.,N/A,The library has no secrets of its own.
+13.4.1,L1,The metadata of source control is not deployed or not accessible.,SCOPE,Don't deploy the .git directory with your application.
+13.4.2,L2,Debug modes are disabled in production.,N/A,The library has no debug mode.
+13.4.3,L2,Web servers do not list directories.,N/A,The library serves no files.
+13.4.4,L2,The HTTP TRACE method is not supported.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+13.4.5,L2,Internal documentation and monitoring endpoints are not exposed by accident.,N/A,The library has no endpoint for documentation or monitoring.
+13.4.6,L3,The exact version of a component is not exposed.,N/A,No response has the version of the library.
+13.4.7,L3,The web tier only serves files with certain extensions.,N/A,The library serves no files.
+14.1.1,L2,All sensitive data is identified and has a protection level.,SCOPE,"Classify the keys, names, groups and claims by how sensitive they are."
+14.1.2,L2,"Each protection level has documented requirements, such as for encryption, retention, logging and access.",SCOPE,"Write down how these have to be encrypted, stored, logged and deleted."
+14.2.1,L1,"Sensitive data is only sent in the body or headers of HTTP, and not in a URL.",N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+14.2.2,L2,"Sensitive data is not cached by servers, or is purged after use.",N/A,The library caches nothing.
+14.2.3,L2,Sensitive data is not sent to untrusted parties.,SCOPE,The name of a domain is sent to a DNS server. Use one that you trust.
+14.2.4,L2,The controls for sensitive data are implemented as documented for its protection level.,,
+14.2.5,L3,Caches only have responses of the expected type and without sensitive content.,N/A,The library caches nothing.
+14.2.6,L3,Only the sensitive data which is needed is returned.,N/A,The library answers no requests.
+14.2.7,L3,Sensitive data is deleted automatically once it is not needed.,SCOPE,"Delete the encoding of a user when the session ends, as the library stores nothing."
+14.2.8,L3,Sensitive metadata is removed from files of users.,N/A,Users submit no files.
+14.3.1,L1,Data is cleared from a browser once the session ends.,N/A,There is no browser.
+14.3.2,L2,HTTP headers prevent browsers from caching sensitive data.,N/A,There is no browser.
+14.3.3,L2,The storage of a browser has no sensitive data other than session tokens.,N/A,There is no browser.
+15.1.1,L1,The documentation has time frames for how soon vulnerable libraries are fixed and others updated.,NONE,"There is no SECURITY.md or other document with time frames. Renovate makes the updates, but without a deadline."
+15.1.2,L2,"There is an inventory of all third-party libraries, such as an SBOM, and they are from trusted repositories.",NONE,"go.mod and go.sum list the modules, but no SBOM is made."
+15.1.3,L2,"The documentation says which functions are costly, and how to prevent a loss of availability from them.",NONE,"The comments have the limits for the size, the depth and the counts, but the documentation has no list of what is costly."
+15.1.4,L3,The documentation says which third-party libraries are risky.,NONE,"The documentation doesn't say that the only dependency outside of tests, github.com/google/uuid, is not a risky one."
+15.1.5,L3,The documentation says where dangerous functions are used.,NONE,The documentation has no list of the parsers of untrusted data and of the use of encoding/gob and reflect.
+15.2.1,L1,All components are within the documented time frames for updates.,SCOPE,"Update the library and its dependencies within your time frames, and check them with govulncheck."
+15.2.2,L2,There are defenses against a loss of availability from costly functions.,,
+15.2.3,L2,"Production only has the functions which are needed, and no test or sample code.",N/A,The packages have no test or sample code outside of their tests.
+15.2.4,L3,"Dependencies are from the expected repository, without a risk of dependency confusion.",SCOPE,"Keep go.sum and the checksum database enabled, and set GOPRIVATE only for modules of your own."
+15.2.5,L3,"Dangerous functions and risky libraries have additional protection, such as encapsulation.",NONE,"rpc/ndr and internal/xpress are fuzzed and encoding/asn1 is not. All of them run in the process of the application, without any isolation."
+15.3.1,L1,Only the fields which are needed are returned.,N/A,The library answers no requests.
+15.3.2,L2,Calls to external URLs do not follow redirects unless that is intended.,N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+15.3.3,L2,Only the permitted fields can be changed by each action (mass assignment).,,
+15.3.4,L2,"The original address of a user is passed on in a way they can't change, and used for logs and decisions.",N/A,"The library serves and sends no HTTP. Only identity.AddToHTTPRequestContext uses a request, for its context."
+15.3.5,L2,"Variables have the right type, and comparisons are strict.",,
+15.3.6,L2,JavaScript is protected from prototype pollution.,N/A,There is no JavaScript.
+15.3.7,L2,There is protection from HTTP parameter pollution.,N/A,The library reads no HTTP parameters.
+15.4.1,L3,Objects shared by several threads are accessed safely.,,
+15.4.2,L3,A check and the action which depends on it are done in one step.,N/A,"No check of the library depends on something that can change in between, such as a file."
+15.4.3,L3,"Locks are used consistently, can't block each other, and are private to what they protect.",N/A,The library has no locks.
+15.4.4,L3,"Resources are allocated fairly, so that no thread is starved.",SCOPE,Limit how many messages are decoded at once.
+16.1.1,L2,"There is an inventory of what is logged, in which format, where, who can access it, and for how long it is kept.",SCOPE,Write down what you log about the names and claims that are decoded.
+16.2.1,L2,"Each entry has when, where, who and what, so that events can be investigated.",N/A,The library writes no logs.
+16.2.2,L2,"All logs have a synchronized time, in UTC or with an offset.",N/A,The library writes no logs.
+16.2.3,L2,Logs are only sent to the places in the inventory.,N/A,The library writes no logs.
+16.2.4,L2,"Logs have a common format, so that they can be read and correlated.",N/A,The library writes no logs.
+16.2.5,L2,"Sensitive data is logged as its protection level permits, and credentials not at all.",SCOPE,"Errors can have values of the data, such as a time that is not valid. Decide whether you can log them."
+16.3.1,L2,"Every authentication is logged, whether or not it succeeds, with its kind.",N/A,The library authenticates nobody.
+16.3.2,L2,"Failed authorization is logged, and for L3 every decision.",SCOPE,Log when identity.User.Authorized returns false.
+16.3.3,L2,"The documented security events are logged, as are attempts to bypass controls such as validation.",SCOPE,"Log the errors of the decoders, as they can be from an attack."
+16.3.4,L2,"Unexpected errors and failed security controls, such as TLS to a backend, are logged.",SCOPE,Log the errors which the library returns.
+16.4.1,L2,Data in logs is encoded to prevent log injection.,SCOPE,"Encode errors for your log, as they can have values of the data."
+16.4.2,L2,"Logs can't be read without authorization, nor be modified.",N/A,The library writes no logs.
+16.4.3,L2,Logs are sent securely to a separate system for analysis.,N/A,The library writes no logs.
+16.5.1,L2,"A user gets a generic message for an error, without internal details.",SCOPE,"Give users a generic message, as the errors have the names of types and values of the data."
+16.5.2,L2,"The application stays secure when an external resource fails, such as with circuit breakers.",,
+16.5.3,L2,"The application fails securely, and never lets something pass because of an error.",,
+16.5.4,L3,"A last handler catches everything which is not handled, so that it is logged and does not end the process.",SCOPE,Recover from panics around the decoders and log them. The methods of your types are called by them.
+17.1.1,L2,A TURN service only gives access to addresses which are not reserved.,N/A,The library has nothing to do with WebRTC.
+17.1.2,L3,A TURN service can't be exhausted by users who open many ports.,N/A,The library has nothing to do with WebRTC.
+17.2.1,L2,The key of a DTLS certificate for media is managed as the policy says.,N/A,The library has nothing to do with WebRTC.
+17.2.2,L2,A media server uses approved DTLS cipher suites and a secure profile for DTLS-SRTP.,N/A,The library has nothing to do with WebRTC.
+17.2.3,L2,A media server checks the authentication of SRTP.,N/A,The library has nothing to do with WebRTC.
+17.2.4,L2,A media server goes on after malformed SRTP packets.,N/A,The library has nothing to do with WebRTC.
+17.2.5,L3,A media server goes on during a flood of SRTP packets from users.,N/A,The library has nothing to do with WebRTC.
+17.2.6,L3,A media server is not vulnerable to the ClientHello race condition of DTLS.,N/A,The library has nothing to do with WebRTC.
+17.2.7,L3,Recording of media goes on during a flood of SRTP packets from users.,N/A,The library has nothing to do with WebRTC.
+17.2.8,L3,The DTLS certificate is checked against the fingerprint in SDP.,N/A,The library has nothing to do with WebRTC.
+17.3.1,L2,"A signaling server goes on during a flood of messages, with rate limits.",N/A,The library has nothing to do with WebRTC.
+17.3.2,L2,A signaling server goes on after malformed messages.,N/A,The library has nothing to do with WebRTC.

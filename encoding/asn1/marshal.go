@@ -89,6 +89,8 @@ func (s setEncoder) Len() int {
 	return size
 }
 
+// X.690 §11.6 (MUST / FULL): the elements of a set-of are sorted by their encoding.
+// X.690 §8.12 (MUST / FULL): the encoding is constructed from those of the elements.
 func (s setEncoder) Encode(dst []byte) {
 	// Per X690 Section 11.6: The encodings of the component values of a
 	// set-of value shall appear in ascending order, the encodings being
@@ -154,6 +156,7 @@ func (i int64Encoder) Len() int {
 	return n
 }
 
+// X.690 §8.3 (MUST / FULL): the integer is in two's complement, in as few octets as possible.
 func (i int64Encoder) Encode(dst []byte) {
 	n := i.Len()
 
@@ -192,6 +195,7 @@ func appendBase128Int(dst []byte, n int64) []byte {
 	return dst
 }
 
+// X.690 §8.3 (MUST / FULL): an integer of any size is in two's complement, in as few octets as possible.
 func makeBigInt(n *big.Int) (encoder, error) {
 	if n == nil {
 		return nil, StructuralError{"empty integer"}
@@ -251,6 +255,9 @@ func lengthLength(i int) (numBytes int) {
 	return
 }
 
+// X.690 §8.1.2 (MUST / FULL): a tag number above 30 is in as few octets as possible after the first.
+// X.690 §8.1.3 (MUST / FULL): a length above 127 uses the long form.
+// X.690 §10.1 (MUST / FULL): the length is definite and in as few octets as possible.
 func appendTagAndLength(dst []byte, t tagAndLength) []byte {
 	b := uint8(t.class) << 6 //nolint:gosec // The value is known to be in range or is truncated on purpose.
 	if t.isCompound {
@@ -283,6 +290,12 @@ func (b bitStringEncoder) Len() int {
 	return len(b.Bytes) + 1
 }
 
+// X.690 §8.6 (MUST / FULL): the number of unused bits comes from BitLength, which makeBitString compares to Bytes.
+// X.690 §10.2 (MUST / FULL): the encoding is primitive.
+// X.690 §11.2.1 (MUST / FULL): unused bits are written as zero, whatever they are in Bytes.
+// X.690 §11.2.2 (MUST / PARTIAL): zeros at the end aren't removed, as a BitString doesn't know whether its bits have
+// names. Remove them for a type with named bits. The flags of RFC 4120 have none, and keep them.
+// RFC4120 §5.2.8 (INFO / FULL): zeros at the end are sent. The caller makes the flags 32 bits long.
 func (b bitStringEncoder) Encode(dst []byte) {
 	unused := (8 - b.BitLength%8) % 8
 
@@ -296,6 +309,7 @@ func (b bitStringEncoder) Encode(dst []byte) {
 	}
 }
 
+// ASVS v5.0.0-2.2.3 (L2 / FULL): Bytes has to have exactly the octets that BitLength needs.
 func makeBitString(b BitString) (e encoder, err error) {
 	octets := b.BitLength / 8
 	if b.BitLength%8 != 0 {
@@ -327,6 +341,8 @@ func (oid oidEncoder) Encode(dst []byte) {
 	}
 }
 
+// X.690 §8.19 (MUST / FULL): the first two components have to be ones that fit in one number, and none is negative.
+// ASVS v5.0.0-2.2.1 (L1 / FULL): a component that can't be encoded is an error.
 func makeObjectIdentifier(oid []int) (e encoder, err error) {
 	if len(oid) < 2 || oid[0] > 2 || (oid[0] < 2 && oid[1] >= 40) || oid[1] > math.MaxInt-80 {
 		return nil, StructuralError{"invalid object identifier"}
@@ -341,6 +357,8 @@ func makeObjectIdentifier(oid []int) (e encoder, err error) {
 	return oidEncoder(oid), nil
 }
 
+// X.690 §8.23 (MUST / PARTIAL): an asterisk is accepted if the tag printable is used, although PrintableString doesn't
+// have it.
 func makePrintableString(s string) (e encoder, err error) {
 	for i := 0; i < len(s); i++ {
 		// The asterisk is often used in PrintableString, even though
@@ -357,6 +375,7 @@ func makePrintableString(s string) (e encoder, err error) {
 	return stringEncoder(s), nil
 }
 
+// X.690 §8.23 (MUST / FULL): only characters of ASCII are accepted.
 func makeIA5String(s string) (e encoder, err error) {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= utf8.RuneSelf {
@@ -367,6 +386,7 @@ func makeIA5String(s string) (e encoder, err error) {
 	return stringEncoder(s), nil
 }
 
+// X.690 §8.23 (MUST / FULL): only digits and spaces are accepted.
 func makeNumericString(s string) (e encoder, err error) {
 	for i := 0; i < len(s); i++ {
 		if !isNumeric(s[i]) {
@@ -377,6 +397,8 @@ func makeNumericString(s string) (e encoder, err error) {
 	return stringEncoder(s), nil
 }
 
+// X.690 §8.23 (MUST / FULL): only valid UTF-8 is accepted.
+// ASVS v5.0.0-2.2.1 (L1 / FULL): a string that isn't UTF-8 is an error.
 func makeUTF8String(s string) (e encoder, err error) {
 	if !utf8.ValidString(s) {
 		return nil, errors.New("asn1: string not valid UTF-8")
@@ -424,6 +446,7 @@ func makeGeneralizedTime(t time.Time) (e encoder, err error) {
 	return bytesEncoder(dst), nil
 }
 
+// X.690 §8.25 (MUST / FULL): only the years 1950 to 2049 are accepted, which two digits can express.
 func appendUTCTime(dst []byte, t time.Time) (ret []byte, err error) {
 	year := t.Year()
 
@@ -439,6 +462,7 @@ func appendUTCTime(dst []byte, t time.Time) (ret []byte, err error) {
 	return appendTimeCommon(dst, t), nil
 }
 
+// X.690 §8.25 (MUST / FULL): only years of four digits are accepted.
 func appendGeneralizedTime(dst []byte, t time.Time) (ret []byte, err error) {
 	year := t.Year()
 	if year < 0 || year > 9999 {
@@ -450,6 +474,16 @@ func appendGeneralizedTime(dst []byte, t time.Time) (ret []byte, err error) {
 	return appendTimeCommon(dst, t), nil
 }
 
+// X.690 §11.7.1 (MUST / FULL): the time ends with Z, and was converted to UTC before.
+// X.690 §11.7.2 (MUST / FULL): the seconds are always there.
+// X.690 §11.7.3 (MUST / FULL): there is no fraction, so there are no zeros at its end. A fraction of a second is lost.
+// X.690 §11.7.4 (MUST / FULL): there is no decimal point.
+// X.690 §11.7.5 (MUST / FULL): midnight is 000000 of the day after it.
+// X.690 §11.8.1 (MUST / FULL): the time ends with Z, and was converted to UTC before.
+// X.690 §11.8.2 (MUST / FULL): the seconds are always there.
+// X.690 §11.8.3 (MUST / FULL): midnight is 000000 of the day after it.
+// RFC4120 §5.2.3 (INFO / FULL): the time is in UTC with Z and has no fraction. Use the tag generalized, as the default
+// is UTCTime.
 func appendTimeCommon(dst []byte, t time.Time) []byte {
 	_, month, day := t.Date()
 
@@ -500,12 +534,17 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 	}
 
 	switch v := value; v.Kind() {
+	// X.690 §8.2 (MUST / FULL): the value is a single octet.
+	// X.690 §11.1 (MUST / FULL): TRUE has all eight bits set.
 	case reflect.Bool:
 		if v.Bool() {
 			return byteFFEncoder, nil
 		}
 
 		return byte00Encoder, nil
+	// X.690 §8.4 (MUST / FULL): an Enumerated is encoded like the integer it is.
+	// RFC4120 §5.2.4 (SHOULD / PARTIAL): there are no unsigned types, so a UInt32 needs an int64, for which the range
+	// isn't checked.
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		return int64Encoder(v.Int()), nil
 	case reflect.Struct:
@@ -546,6 +585,11 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		case 1:
 			return makeField(v.Field(startingField), parseFieldParameters(t.Field(startingField).Tag.Get("asn1")), opts)
 		default:
+			// X.690 §8.9 (MUST / FULL): the fields are encoded in their order, and those that are optional can be left
+			// out.
+			// X.690 §8.11 (MUST / FULL): the encoding of a set is constructed from those of its fields.
+			// X.690 §10.3 (MUST / PARTIAL): the fields of a set are in the order of the structure, and not sorted by
+			// their tags. Put them in that order in the type.
 			m := make([]encoder, n1)
 			for i := 0; i < n1; i++ {
 				m[i], err = makeField(v.Field(i+startingField), parseFieldParameters(t.Field(i+startingField).Tag.Get("asn1")), opts)
@@ -558,6 +602,8 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		}
 	case reflect.Slice:
 		sliceType := v.Type()
+		// X.690 §8.7 (MUST / FULL): the encoding has the octets as they are.
+		// X.690 §10.2 (MUST / FULL): the encoding is primitive.
 		if sliceType.Elem().Kind() == reflect.Uint8 {
 			return bytesEncoder(v.Bytes()), nil
 		}
@@ -580,6 +626,7 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		case 1:
 			return makeField(v.Index(0), fp, opts)
 		default:
+			// X.690 §8.10 (MUST / FULL): the elements are in the order of the slice.
 			m := make([]encoder, l)
 
 			for i := 0; i < l; i++ {
@@ -597,6 +644,10 @@ func makeBody(value reflect.Value, params fieldParameters, opts *marshalOpts) (e
 		}
 	case reflect.String:
 		switch params.stringType {
+		// RFC4120 §5.2.1 (INFO / FULL): a KerberosString only has characters of IA5String by default.
+		// RFC4120 §5.2.1 (MAY / FULL): other characters are sent with WithMarshalGeneralStringOctets.
+		// X.690 §11.4 (MUST / PARTIAL): escape sequences are written as they are in the string, and not checked. An
+		// ASCII string without them needs none.
 		case TagGeneralString:
 			if opts.generalStringOctets {
 				return stringEncoder(v.String()), nil
@@ -626,11 +677,14 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 		return makeField(v.Elem(), params, opts)
 	}
 
+	// RFC4120 §5.1.3 (SHOULD / PARTIAL): an optional sequence without elements is only left out if it is nil or the
+	// field has the tag omitempty.
 	if v.Kind() == reflect.Slice && v.Len() == 0 && params.omitEmpty {
 		return bytesEncoder(nil), nil
 	}
 
 	if params.optional && params.defaultValue != nil && canHaveDefaultValue(v.Kind()) {
+		// X.690 §11.5 (MUST / PARTIAL): a value equal to its default is left out. Only integers can have a default.
 		defaultValue := reflect.New(v.Type()).Elem()
 		defaultValue.SetInt(*params.defaultValue)
 
@@ -642,6 +696,8 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 	// If no default value is given then the zero value for the type is
 	// assumed to be the default value. This isn't obviously the correct
 	// behavior, but it's what Go has traditionally done.
+	// RFC4120 §5.1.2 (SHOULD / PARTIAL): an optional integer that is zero is left out like one that is not set. Use a
+	// RawValue where that matters.
 	if params.optional && params.defaultValue == nil {
 		if reflect.DeepEqual(v.Interface(), reflect.Zero(v.Type()).Interface()) {
 			return bytesEncoder(nil), nil
@@ -654,6 +710,8 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 			return bytesEncoder(rv.FullBytes), nil
 		}
 
+		// X.690 §8.8 (MUST / FULL): NullRawValue has no contents.
+		// X.690 §8.15 (MUST / PARTIAL): a RawValue is written as it is, and isn't checked to be one complete encoding.
 		t := new(taggedEncoder)
 
 		t.tag = bytesEncoder(appendTagAndLength(t.scratch[:0], tagAndLength{rv.Class, rv.Tag, len(rv.Bytes), rv.IsCompound}))
@@ -736,6 +794,8 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 			class = ClassContextSpecific
 		}
 
+		// X.690 §8.14 (MUST / FULL): an explicit tag is constructed around the complete encoding, and an implicit tag
+		// replaces the one of the type.
 		if params.explicit {
 			t.tag = bytesEncoder(appendTagAndLength(t.scratch[:0], tagAndLength{ClassUniversal, tag, bodyLen, isCompound}))
 
@@ -777,6 +837,10 @@ func makeField(v reflect.Value, params fieldParameters, opts *marshalOpts) (e en
 //	generalized: causes time.Time to be marshaled as ASN.1, GeneralizedTime values
 //
 // Unlike in the standard library, times are converted to UTC, as DER requires.
+//
+// RFC4120 §5.1.1 (INFO / FULL): the encoding follows DER, except for what the comments for X.690 name.
+// X.690 §8.13 (INFO / PARTIAL): there is no type for a choice. A field of type any or a RawValue holds the chosen
+// value.
 func Marshal(val any, opts ...MarshalOpt) ([]byte, error) {
 	return MarshalWithParams(val, "", opts...)
 }

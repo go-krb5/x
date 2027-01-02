@@ -43,6 +43,7 @@ import (
 
 // Double is an NDR defined double-precision floating-point data type.
 
+// C706 §14.2.3 (INFO / FULL): any octet other than zero is TRUE.
 func (dec *Decoder) readBool() (bool, error) {
 	i, err := dec.readUint8()
 	if err != nil {
@@ -78,6 +79,7 @@ func (dec *Decoder) readUint16() (uint16, error) {
 	return dec.ch.Endianness.Uint16(b), nil
 }
 
+// C706 §14.2.5 (INFO / FULL): integers have 1, 2, 4 or 8 octets in the byte order of the stream.
 func (dec *Decoder) readUint32() (uint32, error) {
 	dec.ensureAlignment(SizeUint32)
 
@@ -180,6 +182,7 @@ func (dec *Decoder) readInt64() (int64, error) {
 	return i, nil
 }
 
+// C706 §14.2.6.1 (INFO / FULL): the format is the one of IEEE with 4 octets.
 func (dec *Decoder) readFloat32() (f float32, err error) {
 	dec.ensureAlignment(SizeSingle)
 
@@ -194,6 +197,7 @@ func (dec *Decoder) readFloat32() (f float32, err error) {
 	return
 }
 
+// C706 §14.2.6.1 (INFO / FULL): the format is the one of IEEE with 8 octets.
 func (dec *Decoder) readFloat64() (f float64, err error) {
 	dec.ensureAlignment(SizeDouble)
 
@@ -208,6 +212,7 @@ func (dec *Decoder) readFloat64() (f float64, err error) {
 	return
 }
 
+// MS-RPCE §2.2.4.11 (MUST / FULL): a value above 32767 is refused.
 func (dec *Decoder) fillEnum(v reflect.Value) error {
 	i, err := dec.readInt16()
 	if err != nil {
@@ -238,6 +243,7 @@ func (dec *Decoder) fillEnum(v reflect.Value) error {
 	return nil
 }
 
+// MS-RPCE §3.1.1.5.3.2.2.6 (SHOULD / FULL): the octets of a gap can have any value.
 func (dec *Decoder) ensureAlignment(n int) {
 	if s := dec.pos % n; s != 0 {
 		// A failure here surfaces on the read that follows.

@@ -46,6 +46,9 @@ type PrivateHeader struct {
 	Filler             []byte
 }
 
+// MS-RPCE §2.2.6.1 (MUST / FULL): another version, length or format is refused.
+// MS-RPCE §2.2.6 (MUST / FULL): both byte orders are read, always with ASCII and the IEEE format.
+// C706 §14.2.4 (INFO / PARTIAL): EBCDIC is refused, as MS-RPCE only permits ASCII.
 func (dec *Decoder) readCommonHeader() error {
 	// Version.
 	vb, err := dec.readUint8()
@@ -91,6 +94,7 @@ func (dec *Decoder) readCommonHeader() error {
 		return Malformed{EText: "common header does not indicate a valid length"}
 	}
 	// Filler bytes.
+	// MS-RPCE §2.2.6.1 (SHOULD / FULL): the filler can have any value.
 	dec.ch.Filler, err = dec.readBytes(4)
 	if err != nil {
 		return Malformed{EText: fmt.Sprintf("could not read common header filler: %v", err)}
@@ -99,6 +103,7 @@ func (dec *Decoder) readCommonHeader() error {
 	return nil
 }
 
+// MS-RPCE §2.2.6.2 (MUST / FULL): a length that isn't a multiple of 8 is refused.
 func (dec *Decoder) readPrivateHeader() error {
 	// The next 8 bytes after the common header comprise the RPC type marshalling private header for constructed types.
 	ob, err := dec.readBytes(4)
@@ -111,6 +116,7 @@ func (dec *Decoder) readPrivateHeader() error {
 		return Malformed{EText: "object buffer length not a multiple of 8"}
 	}
 	// Filler bytes.
+	// MS-RPCE §2.2.6.2 (SHOULD / FULL): the filler can have any value.
 	dec.ph.Filler, err = dec.readBytes(4)
 	if err != nil {
 		return Malformed{EText: fmt.Sprintf("could not read private header filler: %v", err)}

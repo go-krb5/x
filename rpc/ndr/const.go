@@ -21,10 +21,12 @@ const (
 	// RPC_UNICODE_STRING buffers in an MS-PAC.
 	TagNullTerminated = "nullterminated"
 	// TagEnum marks a field that NDR represents as an enumerated type, which
-	// C706 14.2.4 defines as a signed short integer of 2 octets. Go models
+	// C706 14.2.5.1 defines as a signed short integer of 2 octets. Go models
 	// enums as named integer types that are commonly wider, so the wire width
 	// comes from this tag rather than from the Go type. MIDL's [v1_enum], which
 	// is 4 octets, is an untagged 32-bit field.
+	//
+	// C706 §14.2.5.1 (INFO / FULL): an enumerated type has two octets.
 	TagEnum = "enum"
 )
 

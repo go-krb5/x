@@ -23,6 +23,17 @@ import (
 //	  // Do something such as dial this SRV. If fails move on the the next or break if it succeeds.
 //	  i += 1
 //	}
+//
+// RFC2782 §9 (SHOULD / PARTIAL): the records are looked up and put in order. Without records the caller gets an error,
+// and has to try the address of the name itself.
+// RFC2782 §10 (MUST / PARTIAL): the Go resolver reads all records of the reply, and asks again over TCP if it is
+// truncated. The caller looks up the addresses of the targets.
+// RFC4120 §7.2.3.2 (INFO / FULL): with the service "kerberos", the transport and the realm this looks up the KDCs.
+// ASVS v5.0.0-13.2.4 (L2 / SCOPE): the targets come from DNS and aren't compared to a list. Do that before connecting
+// if you know the names of the servers.
+// ASVS v5.0.0-13.2.6 (L3 / PARTIAL): the lookup has the timeouts and retries of the Go resolver. It takes no context,
+// so it can't be cancelled or given another timeout.
+// ASVS v5.0.0-16.5.2 (L2 / FULL): a lookup that fails is an error, and is never taken for an empty list.
 func OrderedSRV(service, proto, name string) (int, map[int]*net.SRV, error) {
 	_, addrs, err := net.LookupSRV(service, proto, name)
 	if err != nil {
@@ -34,6 +45,7 @@ func OrderedSRV(service, proto, name string) (int, map[int]*net.SRV, error) {
 	return index, osrv, nil
 }
 
+// RFC2782 §8 (INFO / FULL): the port is the one of the record.
 func orderSRV(addrs []*net.SRV) (int, map[int]*net.SRV) {
 	// Initialise the ordered map.
 	var o int
@@ -45,6 +57,8 @@ func orderSRV(addrs []*net.SRV) (int, map[int]*net.SRV) {
 	for _, srv := range addrs {
 		// RFC 2782: a Target of "." means the service is decidedly not available at this domain, so there is nothing to
 		// connect to.
+		// RFC2782 §5 (INFO / FULL): a target of "." is left out, so there is nothing to connect to if it is the only
+		// one.
 		if srv.Target == "." {
 			continue
 		}
@@ -59,6 +73,7 @@ func orderSRV(addrs []*net.SRV) (int, map[int]*net.SRV) {
 
 	var count int
 
+	// RFC2782 §5 (MUST / FULL): the targets with the lowest priority number come first.
 	sort.Ints(priorities)
 
 	for _, p := range priorities {
@@ -74,6 +89,8 @@ func orderSRV(addrs []*net.SRV) (int, map[int]*net.SRV) {
 	return count, osrv
 }
 
+// RFC2782 §5 (SHOULD / FULL): targets with the same priority are ordered at random by weight, and those with weight 0
+// come before others with a small chance.
 func weightedOrder(srvs []*net.SRV) map[int]*net.SRV {
 	remaining := make([]*net.SRV, 0, len(srvs))
 

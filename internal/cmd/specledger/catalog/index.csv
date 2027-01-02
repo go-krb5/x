@@ -1,0 +1,14 @@
+document,title,coverage,status,reason
+RFC4120,The Kerberos Network Authentication Service (V5),applicable,,
+RFC2782,A DNS RR for specifying the location of services (DNS SRV),all,,
+RFC3962,Advanced Encryption Standard (AES) Encryption for Kerberos 5,all,,
+RFC8009,AES Encryption with HMAC-SHA2 for Kerberos 5,all,,
+X.690,"ASN.1 encoding rules: BER, CER and DER",applicable,,
+C706,"DCE 1.1: Remote Procedure Call, chapter 14: Transfer Syntax NDR",applicable,,
+MS-RPCE,Remote Procedure Call Protocol Extensions,applicable,,
+MS-DTYP,Windows Data Types,applicable,,
+MS-PAC,Privilege Attribute Certificate Data Structure,applicable,,
+MS-ADTS,Active Directory Technical Specification,applicable,,
+MS-XCA,Xpress Compression Algorithm,applicable,,
+ASVS,OWASP Application Security Verification Standard 5.0.0,all,,
+RFC3961,Encryption and Checksum Specifications for Kerberos 5,none,N/A,"The module go-krb5/krb5 has the encryption types and the derivation of keys. Only the mode of AES is here, which RFC3962 covers."

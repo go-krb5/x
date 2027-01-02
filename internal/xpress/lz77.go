@@ -14,6 +14,10 @@ import (
 // value used to size the output buffer. An error wrapping ErrCorrupt is returned if the data is truncated, if a match
 // refers to data before the start of the output, or if the data does not decompress to exactly size bytes.
 //
+// MS-XCA §2.4.4 (INFO / FULL): flags, literals and matches are read in order, with the length of a match in up to four
+// parts.
+// ASVS v5.0.0-5.2.3 (L2 / FULL): the output is never larger than the size which the caller gives.
+//
 // [MS-XCA]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-xca/a8b7cb0a-92a6-4187-a23b-5e14273b96f8
 func DecompressLZ77(in []byte, size int) ([]byte, error) {
 	if size < 0 {
@@ -153,6 +157,10 @@ func (d *lz77Decoder) longLength() (uint64, error) {
 // DecompressLZNT1 decompresses LZNT1 compressed data (compression format 2, COMPRESSION_FORMAT_LZNT1) as specified in
 // [MS-XCA] section 2.5. The size parameter has the same meaning as for DecompressLZ77, as do the errors.
 //
+// MS-XCA §2.5.1.1 (INFO / FULL): the buffer is a sequence of chunks, and the end marker is optional.
+// MS-XCA §2.5.4 (INFO / FULL): the chunks are decompressed in order until the end of the buffer.
+// ASVS v5.0.0-5.2.3 (L2 / FULL): the output is never larger than the size which the caller gives.
+//
 // [MS-XCA]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-xca/a8b7cb0a-92a6-4187-a23b-5e14273b96f8
 func DecompressLZNT1(in []byte, size int) ([]byte, error) {
 	if size < 0 {
@@ -172,11 +180,13 @@ func DecompressLZNT1(in []byte, size int) ([]byte, error) {
 			break
 		}
 
+		// MS-XCA §2.5.1.2 (MUST / FULL): a chunk with another signature is refused.
 		if header>>12&7 != lznt1Signature {
 			return nil, fmt.Errorf("%w: invalid chunk signature %d", ErrCorrupt, header>>12&7)
 		}
 
 		end := d.pos + int(header&0xFFF) + 1
+		// MS-XCA §2.5.1.2 (MUST / FULL): the size of a chunk comes from its header and has to be within the input.
 		if end > len(d.in) {
 			return nil, d.errTruncated()
 		}
@@ -193,6 +203,8 @@ func DecompressLZNT1(in []byte, size int) ([]byte, error) {
 	return d.out, nil
 }
 
+// MS-XCA §2.5.1.3 (INFO / FULL): each flag octet is for the next eight elements, with the lowest bit first.
+// MS-XCA §2.5.1.4 (MUST / FULL): an element is a literal or a compressed word, as its flag says.
 func (d *decoder) chunk(end int, compressed bool) error {
 	start := d.outPos
 
@@ -229,6 +241,8 @@ func (d *decoder) chunk(end int, compressed bool) error {
 }
 
 // compressedWord copies a match after n bytes of a chunk, as in [MS-XCA] section 2.5.1.4.
+//
+// MS-XCA §2.5.1.4 (INFO / FULL): the bits for the displacement grow with the position within the chunk.
 func (d *decoder) compressedWord(n int) error {
 	v := binary.LittleEndian.Uint16(d.in[d.pos:])
 	d.pos += 2

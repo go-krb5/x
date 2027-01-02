@@ -10,6 +10,9 @@ type CypherBlock struct {
 }
 
 // UserSessionKey implements https://msdn.microsoft.com/en-us/library/cc237080.aspx
+//
+// MS-PAC §2.5 (INFO / FULL): the key has two blocks of 8 octets. The rest of the structure is in the module
+// go-krb5/krb5.
 type UserSessionKey struct {
 	CypherBlock [2]CypherBlock // size = 2.
 }

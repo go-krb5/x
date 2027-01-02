@@ -25,6 +25,8 @@ type FileTime struct {
 }
 
 // Time return a golang Time type from the FileTime.
+//
+// MS-DTYP §2.3.3 (INFO / FULL): the value counts intervals of 100 nanoseconds from 1601 in UTC.
 func (ft FileTime) Time() time.Time {
 	// Seconds and nanoseconds are converted separately, as nanoseconds since the Unix epoch overflow an int64 after 2262.
 	p := uint64(ft.HighDateTime)<<32 | uint64(ft.LowDateTime)
@@ -43,6 +45,11 @@ func (ft FileTime) Unix() int64 {
 }
 
 // GetFileTime returns a FileTime type from the provided Golang Time type.
+//
+// MS-DTYP §2.3.3 (INFO / PARTIAL): a time before 1601, which the structure can't hold, isn't refused and gives a time
+// far in the future.
+// ASVS v5.0.0-2.2.1 (L1 / PARTIAL): a time before 1601, which the structure can't hold, isn't refused and gives a time
+// far in the future.
 func GetFileTime(t time.Time) FileTime {
 	// Nanoseconds since the Unix epoch are not used, as they are undefined outside the years 1678 to 2262.
 	fp := (t.Unix()+unixEpochDiffSeconds)*periodsPerSecond + int64(t.Nanosecond()/100)

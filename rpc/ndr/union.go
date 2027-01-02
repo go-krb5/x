@@ -21,6 +21,7 @@ type Union interface {
 	SwitchFunc(t interface{}) string
 }
 
+// MS-RPCE §2.2.4.8 (MUST / FULL): the discriminant is read as a field and again as the first part of the union.
 func (dec *Decoder) isUnion(field reflect.Value, tag reflect.StructTag) (r, c reflect.Value, err error) {
 	ndrTag := parseTags(tag)
 	if !ndrTag.HasValue(TagUnionTag) {
@@ -50,6 +51,7 @@ func discriminantTag(ndrTag tags) reflect.StructTag {
 	return ""
 }
 
+// ASVS v5.0.0-1.3.2 (L1 / FULL): only the method SwitchFunc of the type is called. The data can't name a method.
 func unionSelectedField(union, discriminant reflect.Value) (string, error) {
 	if !union.Type().Implements(reflect.TypeOf(new(Union)).Elem()) {
 		return "", errors.New("struct does not implement union interface")

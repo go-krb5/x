@@ -16,6 +16,8 @@ import (
 // inverse of Decoder: it honours the same ndr struct tags, alignment rules,
 // conformant-array max-count hoisting, deferred pointers and the Type
 // Serialization v1 common/private headers.
+//
+// ASVS v5.0.0-15.4.1 (L3 / SCOPE): there is no lock, so use each Encoder in one goroutine at a time.
 type Encoder struct {
 	// Endianness selects the integer representation of the stream. MS-RPCE
 	// 2.2.6.1 permits binary.LittleEndian, which Windows emits and which is the
@@ -40,6 +42,8 @@ type Encoder struct {
 	depth         int           // number of referents that contain the one being written.
 }
 
+// C706 §14.3.11.1 (INFO / PARTIAL): the identifiers start at 0x20000 and grow by 4 as those of Windows do, and not at
+// 1. All of them are different.
 func (enc *Encoder) nextReferent() uint32 {
 	enc.referent += referentIncrement
 	return enc.referent
@@ -98,6 +102,10 @@ func Marshal(s any) ([]byte, error) {
 // type is preceded by its own private header. Successive calls to Encode
 // therefore append successive top-level types to the same stream. Use a new
 // Encoder, or Marshal, for an independent stream.
+//
+// MS-RPCE §2.2.6 (MUST / FULL): a stream has one common header and any number of types.
+// MS-RPCE §3.1.1.5.3.2.2.1 (SHOULD / PARTIAL): counts aren't compared to the limit of 2^31-1 elements before they are
+// converted to 32 bits. When reading, the size of the object buffer limits them.
 func (enc *Encoder) Encode(s any) error {
 	if enc.err != nil {
 		return enc.err
@@ -129,8 +137,10 @@ func (enc *Encoder) Encode(s any) error {
 	// The private header MUST be aligned on an 8-byte boundary. Reserve it: the
 	// object buffer length is not known until the body has been written, so a
 	// placeholder is emitted and backfilled.
+	// MS-RPCE §2.2.6.2 (MUST / FULL): the header of each type starts at a multiple of 8.
 	enc.ensureAlignment(8)
 
+	// MS-RPCE §2.2.6.3 (MUST / FULL): there is no private header, and the type is padded to 8 octets.
 	if v := getReflectValue(s); isPrimitive(v) {
 		// MS-RPCE 2.2.6.3: a top-level primitive type has no private header and is padded to 8 octets.
 		if err := enc.fill(v, "", &[]deferedPtr{}); err != nil {
@@ -162,6 +172,7 @@ func (enc *Encoder) Encode(s any) error {
 	// the length into this type's private header.
 	bodyLen := enc.buf.Len() - ph - 8
 
+	// MS-RPCE §2.2.6.2 (MUST / FULL): the length includes the padding to 8 octets, and not the header.
 	objLen := roundUpToMultiple(bodyLen, 8)
 	if pad := objLen - bodyLen; pad > 0 {
 		enc.buf.Write(make([]byte, pad))
@@ -247,6 +258,7 @@ func (enc *Encoder) process(s any, tag reflect.StructTag) error {
 		return Errorf("could not encode: %v", err)
 	}
 	// Write any deferred referents associated with pointers, in referent order.
+	// C706 §14.3.12.3 (INFO / FULL): the referents come after the structure, in the order of their pointers.
 	for _, p := range localDef {
 		if err := enc.process(p.v, p.tag); err != nil {
 			return fmt.Errorf("could not encode deferred referent: %v", err)
@@ -256,6 +268,9 @@ func (enc *Encoder) process(s any, tag reflect.StructTag) error {
 	return nil
 }
 
+// C706 §14.3.7.1 (INFO / FULL): the maximum counts are at the start of the outermost structure.
+// C706 §14.3.7.2 (INFO / FULL): only the maximum counts are moved there, and the offset and the actual count stay with
+// the elements.
 func (enc *Encoder) scanConformantArrays(s any, tag reflect.StructTag) error {
 	if err := enc.conformantScan(s, tag); err != nil {
 		return fmt.Errorf("failed to scan for embedded conformant arrays: %v", err)
@@ -362,6 +377,7 @@ func isNilable(k reflect.Kind) bool {
 	return false
 }
 
+// C706 §14.3.12.1 (INFO / FULL): a pointer is its referent identifier, and zero is NULL.
 func (enc *Encoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]deferedPtr) (bool, error) {
 	ndrTag := parseTags(tag)
 	if ndrTag.HasValue(TagPointer) {
@@ -417,7 +433,7 @@ func (enc *Encoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 	switch v.Kind() {
 	case reflect.Struct:
 		// A structure is aligned in the octet stream to the largest of the
-		// alignments of the fields it contains. C706 14.2.2.
+		// alignments of the fields it contains. C706 14.3.2.
 		enc.ensureAlignment(typeAlignment(v.Type(), tag))
 		return enc.fillStruct(v, localDef)
 	case reflect.Bool:
@@ -566,6 +582,7 @@ func (enc *Encoder) writeBytes(b []byte) error {
 	return nil
 }
 
+// C706 §14.3.6 (INFO / FULL): the members are written in their order.
 func (enc *Encoder) fillStruct(v reflect.Value, localDef *[]deferedPtr) error { //nolint:gocyclo // One switch over the kinds of value.
 	var err error
 	// In case the struct is a union, track the discriminant and the selected field.

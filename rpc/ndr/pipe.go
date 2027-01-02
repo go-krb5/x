@@ -9,6 +9,7 @@ import (
 	"reflect"
 )
 
+// C706 §14.3.9 (INFO / FULL): chunks are read until an empty one.
 func (dec *Decoder) fillPipe(v reflect.Value, tag reflect.StructTag) error {
 	s, err := dec.readUint32() // read element count of first chunk.
 	if err != nil {

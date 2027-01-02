@@ -13,7 +13,12 @@ path = "**"
 precedence = "closest"
 
 [[annotations]]
-path = [".renovaterc", "**/testdata/**", "go.sum"]
+path = [
+	".renovaterc",
+	"**/testdata/**",
+	"go.sum",
+	"internal/cmd/specledger/catalog/*.csv",
+]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The go-krb5 Authors"
 SPDX-License-Identifier = "Apache-2.0"

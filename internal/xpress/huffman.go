@@ -17,6 +17,11 @@ import (
 // ends before size bytes have been produced, if a block's Huffman table is not a complete canonical prefix code, if a
 // match refers to data before the start of the output, or if a match would write beyond size bytes.
 //
+// MS-XCA §2.2.4 (INFO / FULL): blocks of up to 65536 octets are read in order, and the output ends at the given size.
+// ASVS v5.0.0-5.2.3 (L2 / FULL): the output is never larger than the size which the caller gives.
+// ASVS v5.0.0-1.4.1 (L2 / FULL): every read and copy is checked against the input and output, and is an error
+// otherwise.
+//
 // [MS-XCA]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-xca/a8b7cb0a-92a6-4187-a23b-5e14273b96f8
 func DecompressHuffman(in []byte, size int) ([]byte, error) {
 	if size < 0 {
@@ -62,6 +67,7 @@ type decoder struct {
 	table   [decodeTableSize]uint16
 }
 
+// MS-XCA §2.2.4 (MUST / FULL): it is an error if a block doesn't have enough space for a Huffman table.
 func (d *decoder) decodeBlock() error {
 	if len(d.in)-d.pos < blockHeaderSize {
 		return fmt.Errorf("%w: input truncated at block header (offset %d)", ErrCorrupt, d.pos)
@@ -128,6 +134,8 @@ func (d *decoder) decodeMatch(symbol uint) error {
 	return d.copyMatch(offset, length)
 }
 
+// MS-XCA §2.2.4 (MUST / FULL): a match before the start or beyond the end of the output is an error.
+// MS-XCA §2.4.4 (MUST / FULL): a match before the start or beyond the end of the output is an error.
 func (d *decoder) copyMatch(offset int, length uint64) error {
 	if offset > d.outPos {
 		return fmt.Errorf("%w: match offset %d before start of output (position %d)", ErrCorrupt, offset, d.outPos)
@@ -215,6 +223,8 @@ func (d *decoder) read8() (byte, error) {
 	return b, nil
 }
 
+// MS-XCA §2.2.4 (MUST / FULL): reading beyond the input is an error.
+// MS-XCA §2.4.4 (MUST / FULL): reading beyond the input is an error.
 func (d *decoder) read16() (uint32, error) {
 	if len(d.in)-d.pos < 2 {
 		return 0, d.errTruncated()
@@ -242,6 +252,10 @@ func (d *decoder) errTruncated() error {
 		d.outPos, len(d.out))
 }
 
+// MS-XCA §2.2.4 (MUST / FULL): this is the table-based method of the specification, and refuses the same lengths.
+// MS-XCA §2.2.4 (MAY / FULL): the simple table-based method is used.
+// MS-XCA §2.2.4 (SHOULD / NONE): no faster method is used. All 32768 entries are filled for each block, which is
+// acceptable as a claims set is rarely larger than one.
 func (d *decoder) buildTable(encoded []byte) error {
 	var counts [maxCodeLength + 1]int
 

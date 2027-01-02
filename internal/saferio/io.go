@@ -18,7 +18,11 @@ import (
 // The error is [io.EOF] only if no bytes were read.
 // If an [io.EOF] happens after reading some but not all the bytes,
 // ReadData returns [io.ErrUnexpectedEOF].
+//
+// ASVS v5.0.0-1.4.1 (L2 / FULL): at most 10 MiB are allocated before data arrives, and more only as it does, so a length in
+// the input can't exhaust the memory.
 func ReadData(r io.Reader, n uint64) ([]byte, error) {
+	// ASVS v5.0.0-1.4.2 (L2 / FULL): a length which doesn't fit an int is refused before it is converted.
 	if int64(n) < 0 || n != uint64(int(n)) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		// n is too large to fit in int, so we can't allocate
 		// a buffer large enough. Treat this as a read failure.
@@ -116,6 +120,9 @@ func ReadDataAt(r io.ReaderAt, n uint64, off int64) ([]byte, error) {
 // if the capacity is large and incorrect.
 //
 // A negative result means that the value is always too big.
+//
+// ASVS v5.0.0-1.4.2 (L2 / FULL): the product of the count and the size is checked for an overflow first.
+// ASVS v5.0.0-15.2.2 (L2 / FULL): the memory for a count from the input starts with no more than one chunk.
 func SliceCapWithSize(size, c uint64) int {
 	if int64(c) < 0 || c != uint64(int(c)) { //nolint:gosec // The value is known to be in range or is truncated on purpose.
 		return -1
