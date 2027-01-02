@@ -306,63 +306,63 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetBool(i)
 	case reflect.Uint8:
 		i, err := dec.readUint8()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetUint(uint64(i))
 	case reflect.Uint16:
 		i, err := dec.readUint16()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetUint(uint64(i))
 	case reflect.Uint32:
 		i, err := dec.readUint32()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetUint(uint64(i))
 	case reflect.Uint64:
 		i, err := dec.readUint64()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetUint(i)
 	case reflect.Int8:
 		i, err := dec.readInt8()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetInt(int64(i))
 	case reflect.Int16:
 		i, err := dec.readInt16()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetInt(int64(i))
 	case reflect.Int32:
 		i, err := dec.readInt32()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetInt(int64(i))
 	case reflect.Int64:
 		i, err := dec.readInt64()
 		if err != nil {
 			return fmt.Errorf("could not fill %s: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetInt(i)
 	case reflect.String:
 		ndrTag := parseTags(tag)
 		conformant := ndrTag.HasValue(TagConformant)
@@ -383,21 +383,21 @@ func (dec *Decoder) fill(s any, tag reflect.StructTag, localDef *[]deferedPtr) e
 			}
 		}
 
-		v.Set(reflect.ValueOf(s))
+		v.SetString(s)
 	case reflect.Float32:
 		i, err := dec.readFloat32()
 		if err != nil {
 			return fmt.Errorf("could not fill %v: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetFloat(float64(i))
 	case reflect.Float64:
 		i, err := dec.readFloat64()
 		if err != nil {
 			return fmt.Errorf("could not fill %v: %v", v.Type().Name(), err)
 		}
 
-		v.Set(reflect.ValueOf(i))
+		v.SetFloat(float64(i))
 	case reflect.Array:
 		err := dec.fillFixedArray(v, tag, localDef)
 		if err != nil {
