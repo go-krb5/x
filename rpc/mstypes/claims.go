@@ -39,12 +39,12 @@ func (b EncodedBlob) Size(c interface{}) int {
 // ClaimsSetMetadata implements https://msdn.microsoft.com/en-us/library/hh554073.aspx
 type ClaimsSetMetadata struct {
 	ClaimsSetSize             uint32
-	ClaimsSetBytes            []byte `ndr:"pointer,conformant"`
+	ClaimsSetBytes            []byte `ndr:"pointer,conformant,size_is:ClaimsSetSize"`
 	CompressionFormat         uint16 // Enum see constants for options.
 	UncompressedClaimsSetSize uint32
 	ReservedType              uint16
 	ReservedFieldSize         uint32
-	ReservedField             []byte `ndr:"pointer,conformant"`
+	ReservedField             []byte `ndr:"pointer,conformant,size_is:ReservedFieldSize"`
 }
 
 // ClaimsSet reads the ClaimsSet type from the NDR encoded ClaimsSetBytes in the ClaimsSetMetadata.
@@ -92,18 +92,18 @@ func (m *ClaimsSetMetadata) ClaimsSet() (c ClaimsSet, err error) {
 
 // ClaimsSet implements https://msdn.microsoft.com/en-us/library/hh554122.aspx
 type ClaimsSet struct {
-	ClaimsArrayCount  uint32
-	ClaimsArrays      []ClaimsArray `ndr:"pointer,conformant"`
+	ClaimsArrayCount  uint32        `ndr:"range:1:4294967295"` // MUST be at least 1.
+	ClaimsArrays      []ClaimsArray `ndr:"pointer,conformant,size_is:ClaimsArrayCount"`
 	ReservedType      uint16
 	ReservedFieldSize uint32
-	ReservedField     []byte `ndr:"pointer,conformant"`
+	ReservedField     []byte `ndr:"pointer,conformant,size_is:ReservedFieldSize"`
 }
 
 // ClaimsArray implements https://msdn.microsoft.com/en-us/library/hh536458.aspx
 type ClaimsArray struct {
 	ClaimsSourceType uint16
 	ClaimsCount      uint32
-	ClaimEntries     []ClaimEntry `ndr:"pointer,conformant"`
+	ClaimEntries     []ClaimEntry `ndr:"pointer,conformant,size_is:ClaimsCount"`
 }
 
 // ClaimEntry is a NDR union that implements https://msdn.microsoft.com/en-us/library/hh536374.aspx
@@ -134,27 +134,27 @@ func (u ClaimEntry) SwitchFunc(_ interface{}) string {
 
 // ClaimTypeInt64 is a claim of type int64.
 type ClaimTypeInt64 struct {
-	ValueCount uint32
-	Value      []int64 `ndr:"pointer,conformant"`
+	ValueCount uint32  `ndr:"range:1:10485760"`
+	Value      []int64 `ndr:"pointer,conformant,size_is:ValueCount"`
 }
 
 // ClaimTypeUInt64 is a claim of type uint64.
 type ClaimTypeUInt64 struct {
-	ValueCount uint32
-	Value      []uint64 `ndr:"pointer,conformant"`
+	ValueCount uint32   `ndr:"range:1:10485760"`
+	Value      []uint64 `ndr:"pointer,conformant,size_is:ValueCount"`
 }
 
 // ClaimTypeString is a claim of type string.
 type ClaimTypeString struct {
-	ValueCount uint32
-	Value      []LPWSTR `ndr:"pointer,conformant"`
+	ValueCount uint32   `ndr:"range:1:10485760"`
+	Value      []LPWSTR `ndr:"pointer,conformant,size_is:ValueCount"`
 }
 
 // ClaimTypeBoolean is a claim of type bool. MS-ADTS 2.2.18.5 transmits each value as a ULONG64 that is 1 for TRUE
 // and 0 for FALSE.
 type ClaimTypeBoolean struct {
-	ValueCount uint32
-	Value      []uint64 `ndr:"pointer,conformant"`
+	ValueCount uint32   `ndr:"range:1:10485760"`
+	Value      []uint64 `ndr:"pointer,conformant,size_is:ValueCount"`
 }
 
 // Bools returns the values of the claim, where any non-zero value is TRUE.
