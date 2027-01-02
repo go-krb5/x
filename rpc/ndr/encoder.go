@@ -30,6 +30,7 @@ type Encoder struct {
 	base          int           // octets already written to w; alignment is relative to base+buf.Len().
 	started       bool          // whether the stream's common header has been written.
 	err           error         // terminal error of a write that left a partial type in the stream.
+	depth         int           // number of referents that contain the one being written.
 }
 
 func (enc *Encoder) nextReferent() uint32 {
@@ -182,11 +183,23 @@ func roundUpToMultiple(n, m int) int {
 }
 
 func (enc *Encoder) process(s any, tag reflect.StructTag) error {
+	enc.depth++
+	defer func() { enc.depth-- }()
+
+	if enc.depth > maxReferentDepth {
+		return Errorf("more than %d pointers are nested", maxReferentDepth)
+	}
+
 	// Emit the conformant max counts that NDR hoists to the beginning of the
 	// structure, then the structure's own alignment gap, as MIDL generated stubs
 	// do. Align here and write the fields directly below so that fill does not
 	// align again. http://pubs.opengroup.org/onlinepubs/9629399/chap14.htm#tagfcjh_37
 	v := getReflectValue(s)
+	if v.Kind() == reflect.Pointer {
+		v = v.Elem()
+		s = v
+	}
+
 	structure := v.Kind() == reflect.Struct
 
 	if err := enc.scanConformantArrays(s, tag); err != nil {
@@ -302,7 +315,12 @@ func (enc *Encoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 	if ndrTag.HasValue(TagPointer) {
 		ndrTag.delete(TagPointer)
 
-		if isNilable(v.Kind()) && v.IsNil() {
+		null := isNilable(v.Kind()) && v.IsNil()
+		if !null && v.Type().Implements(nullableType) && v.CanInterface() {
+			null = v.Interface().(Nullable).IsNull()
+		}
+
+		if null {
 			if err := enc.writeUint32(0); err != nil {
 				return true, fmt.Errorf("could not write nil pointer: %v", err)
 			}

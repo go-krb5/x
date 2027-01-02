@@ -33,6 +33,7 @@ type Decoder struct {
 	s             any                 // pointer to the structure being populated.
 	current       []string            // keeps track of the current field being populated.
 	referents     map[uint32]struct{} // referent ids of the embedded pointers of the current top-level type.
+	depth         int                 // number of referents that contain the one being populated.
 }
 
 type deferedPtr struct {
@@ -80,8 +81,9 @@ func (dec *Decoder) Decode(s any) error {
 	dec.r = dec.src
 	dec.conformantMax = nil
 	dec.current = nil
-
 	dec.referents = map[uint32]struct{}{}
+
+	dec.depth = 0
 	if !dec.common {
 		if err := dec.readCommonHeader(); err != nil {
 			return err
@@ -138,6 +140,12 @@ func (dec *Decoder) Decode(s any) error {
 }
 
 func (dec *Decoder) process(s any, tag reflect.StructTag) error {
+	dec.depth++
+	defer func() { dec.depth-- }()
+
+	if dec.depth > maxReferentDepth {
+		return Errorf("more than %d pointers are nested", maxReferentDepth)
+	}
 	// The conformant max counts hoisted to the beginning of a structure come
 	// first, each aligned as an unsigned long, and the structure's own alignment
 	// gap follows them. MIDL generated stubs marshal the conformance before
@@ -145,6 +153,14 @@ func (dec *Decoder) process(s any, tag reflect.StructTag) error {
 	// and fill the fields directly below so that fill does not align again.
 	// http://pubs.opengroup.org/onlinepubs/9629399/chap14.htm#tagfcjh_37
 	v := getReflectValue(s)
+	if v.Kind() == reflect.Pointer {
+		// C706 14.3.10: referents aren't shared, so what the pointer may already point to isn't used.
+		v.Set(reflect.New(v.Type().Elem()))
+
+		v = v.Elem()
+		s = v
+	}
+
 	structure := v.Kind() == reflect.Struct
 
 	err := dec.scanConformantArrays(s, tag)
@@ -257,6 +273,9 @@ func (dec *Decoder) isPointer(v reflect.Value, tag reflect.StructTag, def *[]def
 			dec.referents[p] = struct{}{}
 			// if pointer is not zero add to the deferred items at end of stream.
 			*def = append(*def, deferedPtr{v, ndrTag.StructTag()})
+		} else if v.CanSet() {
+			// There is no referent, so nothing that the value held before may remain.
+			v.SetZero()
 		}
 
 		return true, nil
